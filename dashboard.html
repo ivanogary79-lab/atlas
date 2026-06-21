@@ -1,0 +1,2825 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard Potensi Energi Gelombang Laut Indonesia</title>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+
+<style>
+:root {
+  --bg: #0A1628;
+  --surface: #0F1E38;
+  --card: #16294A;
+  --border: #1f3257;
+  --cyan: #00D4FF;
+  --seafoam: #00B894;
+  --amber: #F39C12;
+  --red: #E74C3C;
+  --purple: #9B59B6;
+  --text: #E8F4FD;
+  --muted: #7A9AB8;
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body{
+  background:
+    linear-gradient(rgba(2,11,24,.93), rgba(2,11,24,.96)),
+    url("assets/dashboard-bg.png");
+  background-size:cover;
+  background-position:center;
+  background-attachment:fixed;
+  color:var(--text);
+  font-family:var(--font-body);
+  min-height:100vh;
+}
+
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 1000;
+}
+.header-left { display:flex; align-items:center; gap:14px; }
+header h1 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; line-height: 1.3; }
+header h1 span { color: var(--cyan); }
+.header-badge { font-size: 0.7rem; color: var(--muted); font-weight: 400; display: block; margin-top: 2px; }
+.status-dot { width: 8px; height: 8px; background: var(--seafoam); border-radius: 50%; animation: pulse 2s infinite; display:inline-block; }
+@keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.4;} }
+.header-right { display:flex; align-items:center; gap:8px; font-size: 0.75rem; color: var(--seafoam); }
+
+main { padding: 24px 32px; max-width: 1600px; margin: 0 auto; }
+
+#loading {
+  position: fixed; inset: 0; background: var(--bg);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  z-index: 9999; gap: 16px;
+}
+.loader-wave { display:flex; gap:6px; align-items:flex-end; height:40px; }
+.loader-wave span { width:6px; background:var(--cyan); border-radius:3px; animation:wave-bar 1s ease-in-out infinite; }
+.loader-wave span:nth-child(2){animation-delay:.1s;} .loader-wave span:nth-child(3){animation-delay:.2s;}
+.loader-wave span:nth-child(4){animation-delay:.3s;} .loader-wave span:nth-child(5){animation-delay:.4s;}
+@keyframes wave-bar {0%,100%{height:8px;} 50%{height:36px;}}
+#loading p { color: var(--muted); font-size: 0.85rem; text-align: center; }
+#loading .err { color: var(--red); font-size: 0.9rem; }
+
+.filter-bar {
+  background: var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding: 16px 24px; display:flex; gap:20px; align-items:center; flex-wrap:wrap; margin-bottom:24px;
+}
+.filter-group { display:flex; flex-direction:column; gap:4px; }
+.filter-group label { font-size:0.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; font-weight:500; }
+.filter-group select {
+  background: var(--card); border:1px solid var(--border); color:var(--text);
+  padding:7px 12px; border-radius:8px; font-size:0.85rem; font-family:var(--font-body);
+  cursor:pointer; outline:none; transition:border-color .2s; min-width: 150px;
+}
+.filter-group select:focus { border-color: var(--cyan); }
+.filter-note { font-size: 0.7rem; color: var(--amber); margin-left: auto; }
+
+.kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+.kpi-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px; position:relative; overflow:hidden; }
+.kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+.kpi-card.cyan::before{background:var(--cyan);} .kpi-card.green::before{background:var(--seafoam);}
+.kpi-card.amber::before{background:var(--amber);} .kpi-card.red::before{background:var(--red);}
+.kpi-label { font-size:0.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; margin-bottom:8px; }
+.kpi-value { font-family:var(--font-display); font-size:1.9rem; font-weight:700; line-height:1; margin-bottom:4px; }
+.kpi-card.cyan .kpi-value{color:var(--cyan);} .kpi-card.green .kpi-value{color:var(--seafoam);}
+.kpi-card.amber .kpi-value{color:var(--amber);} .kpi-card.red .kpi-value{color:var(--red);}
+.kpi-sub { font-size:0.72rem; color:var(--muted); }
+
+.grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px; }
+.panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+.panel-header { padding:14px 20px; border-bottom:1px solid var(--border); }
+.panel-title { font-family:var(--font-display); font-size:0.88rem; font-weight:600; }
+.panel-subtitle { font-size:0.7rem; color:var(--muted); margin-top:2px; }
+.panel-body { padding:18px 20px; }
+
+#map { height: 420px; }
+.base-tile-bright { filter: brightness(1.35) saturate(1.1); }
+.chart-wrap { position:relative; height:240px; }
+.chart-wrap.tall { height: 300px; }
+
+.legend-row { display:flex; justify-content:space-between; align-items:center; padding:10px 20px; border-top:1px solid var(--border); }
+.scale-labels { display:flex; justify-content:space-between; font-size:0.62rem; color:var(--muted); width:100%; }
+
+.leaderboard-table { width:100%; border-collapse:collapse; }
+.leaderboard-table th { font-size:0.65rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; padding:8px 16px; text-align:left; border-bottom:1px solid var(--border); }
+.leaderboard-table td { padding:9px 16px; font-size:0.78rem; border-bottom:1px solid rgba(255,255,255,.04); }
+.leaderboard-table tr:last-child td { border-bottom:none; }
+.rank-badge { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:6px; font-size:0.72rem; font-weight:700; font-family:var(--font-display); }
+.rank-1{background:rgba(243,156,18,.2);color:var(--amber);} .rank-2{background:rgba(0,212,255,.15);color:var(--cyan);}
+.rank-3{background:rgba(0,184,148,.15);color:var(--seafoam);} .rank-other{background:var(--card);color:var(--muted);}
+.kategori-badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:0.64rem; font-weight:600; }
+.kat-sangat-tinggi{background:rgba(231,76,60,.2);color:#ff6b6b;} .kat-tinggi{background:rgba(243,156,18,.2);color:var(--amber);}
+.kat-sedang{background:rgba(0,212,255,.15);color:var(--cyan);} .kat-rendah{background:rgba(0,184,148,.15);color:var(--seafoam);}
+
+.param-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:20px; }
+.param-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; display:flex; gap:12px; align-items:flex-start; }
+.param-icon { width:36px; height:36px; border-radius:9px; background:var(--card); display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:1.1rem; }
+.param-label { font-size:0.68rem; color:var(--muted); margin-bottom:3px; }
+.param-value { font-family:var(--font-display); font-size:1.15rem; font-weight:700; color:var(--text); }
+.param-unit { font-size:0.7rem; color:var(--muted); font-weight:400; }
+.param-na { color: var(--muted); font-size: 0.95rem; font-weight: 400; font-style: italic; }
+
+footer { text-align:center; padding:20px 32px; color:var(--muted); font-size:0.7rem; border-top:1px solid var(--border); margin-top:8px; }
+footer span { color: var(--cyan); }
+
+.leaflet-tooltip { background:var(--card)!important; border:1px solid var(--border)!important; color:var(--text)!important; font-family:var(--font-body)!important; font-size:0.76rem!important; border-radius:8px!important; padding:6px 10px!important; }
+
+@media (max-width: 1100px) {
+  .kpi-grid, .param-grid { grid-template-columns: repeat(2,1fr); }
+  .grid-2 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="loader-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  <p id="loadingText">Memuat data gelombang Indonesia...</p>
+</div>
+
+<header>
+  <div class="header-left">
+    <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+      <circle cx="20" cy="20" r="20" fill="#0F1E38"/>
+      <path d="M6 22 Q10 16 14 22 Q18 28 22 22 Q26 16 30 22 Q32 25 34 22" stroke="#00D4FF" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <path d="M6 27 Q10 21 14 27 Q18 33 22 27 Q26 21 30 27 Q32 30 34 27" stroke="#00B894" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="0.6"/>
+    </svg>
+    <div>
+      <h1>Dashboard <span>Potensi Energi Gelombang Laut</span>
+        <span class="header-badge">Perairan Indonesia · CMEMS Wave Reanalysis 2015–2024</span>
+      </h1>
+    </div>
+  </div>
+  <div class="header-right">
+  <a href="index.html" style="color:var(--cyan);text-decoration:none;font-weight:700;">
+    ← Beranda
+  </a>
+  <span class="status-dot"></span> Data Aktif
+</div>
+</header>
+
+<main>
+
+  <div class="filter-bar">
+    <div class="filter-group">
+      <label>Tahun</label>
+      <select id="filterTahun">
+        <option value="all">Semua Tahun (2015–2024)</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Mode Waktu</label>
+      <select id="filterMode">
+        <option value="musim">Per Musim</option>
+        <option value="bulan">Per Bulan</option>
+      </select>
+    </div>
+    <div class="filter-group" id="groupMusim">
+      <label>Musim</label>
+      <select id="filterMusim">
+        <option value="all">Semua Musim</option>
+        <option value="Muson Barat">Muson Barat (Des–Feb)</option>
+        <option value="Peralihan 1">Peralihan 1 (Mar–Mei)</option>
+        <option value="Muson Timur">Muson Timur (Jun–Agt)</option>
+        <option value="Peralihan 2">Peralihan 2 (Sep–Nov)</option>
+      </select>
+    </div>
+    <div class="filter-group" id="groupBulan" style="display:none;">
+      <label>Bulan</label>
+      <select id="filterBulan">
+        <option value="1">Januari</option><option value="2">Februari</option>
+        <option value="3">Maret</option><option value="4">April</option>
+        <option value="5">Mei</option><option value="6">Juni</option>
+        <option value="7">Juli</option><option value="8">Agustus</option>
+        <option value="9">September</option><option value="10">Oktober</option>
+        <option value="11">November</option><option value="12">Desember</option>
+      </select>
+    </div>
+    <div class="filter-note" id="filterNote"></div>
+  </div>
+
+  <div id="projectionBanner" style="display:none; align-items:flex-start; gap:10px; background:rgba(243,156,18,0.08); border:1px solid rgba(243,156,18,0.35); border-radius:10px; padding:14px 18px; margin-bottom:20px;">
+    <span style="font-size:1.1rem;">🔮</span>
+    <div>
+      <div style="color:var(--amber); font-weight:700; margin-bottom:3px;">Mode Proyeksi Aktif</div>
+      <div style="color:var(--muted); font-size:0.8rem; line-height:1.5;">
+        Data yang ditampilkan adalah <b>ekstrapolasi statistik</b> (tren STL: pola musiman + tren linear per titik dari pola historis 2015–2024), <b>bukan data observasi atau prediksi cuaca</b>.
+        Semua angka (WPD, Hs, Te, leaderboard, SI) bersifat indikatif dan memiliki ketidakpastian yang membesar semakin jauh tahun proyeksinya (lihat pita abu-abu pada grafik). Arah gelombang dominan diproyeksikan dengan regresi sirkular (komponen sin/cos arah terhadap tahun), dengan bentuk sebaran 8 sektor diambil dari pola historis (hanya pusat arahnya yang bergeser sesuai hasil regresi) — ketidakpastiannya cenderung lebih besar dibanding WPD/Hs/Te karena pola arah relatif stabil antar tahun (didorong monsun berulang).
+        <div id="validationSkillNote" style="margin-top:6px; color:var(--cyan);"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="param-grid">
+    <div class="param-card">
+      <div class="param-icon">🌊</div>
+      <div>
+        <div class="param-label">Tinggi Gelombang (Hs)</div>
+        <div class="param-value" id="paramHs">—<span class="param-unit"> m</span></div>
+      </div>
+    </div>
+    <div class="param-card">
+      <div class="param-icon">⏱️</div>
+      <div>
+        <div class="param-label">Periode Gelombang (Te)</div>
+        <div class="param-value" id="paramTe">—<span class="param-unit"> s</span></div>
+      </div>
+    </div>
+    <div class="param-card">
+      <div class="param-icon">🧭</div>
+      <div>
+        <div class="param-label">Arah Gelombang Dominan</div>
+        <div class="param-value" id="paramDir">—<span class="param-unit">°</span></div>
+      </div>
+    </div>
+    <div class="param-card">
+      <div class="param-icon">📊</div>
+      <div>
+        <div class="param-label">Koefisien Variasi WPD (CV)</div>
+        <div class="param-value" id="paramCV">—<span class="param-unit"> %</span></div>
+      </div>
+    </div>
+    <div class="param-card">
+      <div class="param-icon">🏖️</div>
+      <div>
+        <div class="param-label">Jarak ke Pantai Indonesia (rata-rata)</div>
+        <div class="param-value" id="paramDist">—<span class="param-unit"> km</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card cyan">
+      <div class="kpi-label">Rata-rata WPD</div>
+      <div class="kpi-value" id="kpiRataRata">—</div>
+      <div class="kpi-sub">kW/m · sesuai periode terpilih</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-label">WPD Tertinggi</div>
+      <div class="kpi-value" id="kpiTertinggi">—</div>
+      <div class="kpi-sub" id="kpiTertinggiLok">kW/m</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Total Titik Kajian</div>
+      <div class="kpi-value" id="kpiTitik">—</div>
+      <div class="kpi-sub">grid point interpolasi</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Periode Aktif</div>
+      <div class="kpi-value" style="font-size:1.15rem" id="kpiPeriode">—</div>
+      <div class="kpi-sub">cakupan data ditampilkan</div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="grid-template-columns:1.6fr 1fr;">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🗺️ Peta Potensi Energi Gelombang</div>
+        <div class="panel-subtitle">Heatmap WPD (kW/m), interpolasi spasial seluruh perairan</div>
+      </div>
+      <div id="map"></div>
+      <div class="legend-row" style="flex-direction:column; align-items:stretch; gap:6px;">
+        <div style="height:10px; border-radius:5px; background:linear-gradient(to right, rgb(22,41,74) 0%, rgb(0,184,148) 25%, rgb(0,212,255) 50%, rgb(243,156,18) 75%, rgb(231,76,60) 100%);"></div>
+        <div class="scale-labels">
+          <span>Rendah</span><span>Sedang</span><span>Tinggi</span><span>Sangat Tinggi</span>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🏆 Leaderboard Suitability Index (SI)</div>
+        <div class="panel-subtitle">Top 10 titik terbaik · SI = 0.45×E + 0.25×CV + 0.20×Depth + 0.10×Distance</div>
+      </div>
+      <table class="leaderboard-table">
+        <thead><tr><th>#</th><th>Koordinat</th><th>WPD (kW/m)</th><th>SI Score</th><th>Kategori WPD</th></tr></thead>
+        <tbody id="leaderboardBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="selectedPointBanner" style="display:none; align-items:center; gap:12px; background:var(--card); border:1px solid var(--amber); border-radius:10px; padding:10px 16px; margin-bottom:16px; flex-wrap:wrap;">
+    <span style="color:var(--amber); font-weight:600;">📍 Titik terpilih:</span>
+    <span id="selectedPointLabel" style="color:var(--text); font-weight:600;">—</span>
+    <span id="selectedPointStats" style="color:var(--cyan); font-size:0.82rem; font-weight:600;"></span>
+    <span style="color:var(--muted); font-size:0.78rem;">Grafik di bawah menampilkan tren khusus titik ini (granularitas harian)</span>
+    <button onclick="clearSelection()" style="margin-left:auto; background:var(--border); color:var(--text); border:none; border-radius:6px; padding:6px 14px; cursor:pointer; font-size:0.78rem;">✕ Kembali ke rata-rata nasional</button>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">📈 Tren Tinggi Gelombang Signifikan (Hs)</div>
+        <div class="panel-subtitle">Rata-rata bulanan, seluruh perairan</div>
+      </div>
+      <div class="panel-body"><div class="chart-wrap"><canvas id="chartHs"></canvas></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">📈 Tren Periode Gelombang (Te)</div>
+        <div class="panel-subtitle">Rata-rata bulanan, seluruh perairan</div>
+      </div>
+      <div class="panel-body"><div class="chart-wrap"><canvas id="chartTe"></canvas></div></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panelHarian" style="margin-bottom:20px;">
+    <div class="panel-header">
+      <div class="panel-title" id="harianTitle">📅 Tren Harian WPD dalam Bulan Terpilih</div>
+      <div class="panel-subtitle" id="harianSubtitle">Rata-rata nasional per hari</div>
+    </div>
+    <div class="panel-body"><div class="chart-wrap"><canvas id="chartHarian"></canvas></div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🥧 Distribusi Potensi Energi</div>
+        <div class="panel-subtitle">Persentase titik per kategori WPD</div>
+      </div>
+      <div class="panel-body"><div class="chart-wrap tall"><canvas id="chartDistribusi"></canvas></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🌹 Wave Rose Arah Gelombang</div>
+        <div class="panel-subtitle">Distribusi arah datang gelombang (8 sektor)</div>
+      </div>
+      <div class="panel-body"><div class="chart-wrap tall"><canvas id="chartWindrose"></canvas></div></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title" id="bulananTitle">📊 Potensi Energi Bulanan (Rata-rata)</div>
+        <div class="panel-subtitle" id="bulananSubtitle">WPD per bulan, seluruh perairan</div>
+      </div>
+      <div class="panel-body">
+        <div class="chart-wrap"><canvas id="chartBulanan"></canvas></div>
+        <div id="bulananProjNote" style="display:none;margin-top:10px;padding:10px 14px;background:rgba(243,156,18,0.08);border:1px solid rgba(243,156,18,0.25);border-radius:8px;font-size:0.75rem;color:var(--muted);line-height:1.5;">
+          ⚠️ <b style="color:var(--amber)">Mode Proyeksi:</b> Nilai ditampilkan adalah ekstrapolasi statistik (tren linear per titik/bulan dari 2015–2024), <b>bukan data observasi</b>. Akurasi terbatas dan meningkat ketidakpastiannya semakin jauh tahun proyeksinya.
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">🌊 Variabilitas Musiman (Muson)</div>
+        <div class="panel-subtitle" id="musonSubtitle">Perbandingan WPD antar musim, seluruh perairan</div>
+      </div>
+      <div class="panel-body"><div class="chart-wrap"><canvas id="chartMuson"></canvas></div></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:20px;">
+    <div class="panel-header">
+      <div class="panel-title">📅 Tren Tahunan WPD (2015–2024)</div>
+      <div class="panel-subtitle" id="tahunanSubtitle">Rata-rata tahunan, seluruh perairan, mengikuti filter musim/bulan yang aktif</div>
+    </div>
+    <div class="panel-body"><div class="chart-wrap" style="height:220px;"><canvas id="chartTahunan"></canvas></div></div>
+  </div>
+
+
+</main>
+
+<footer>
+  Sumber Data: <span>Copernicus Marine Service (CMEMS)</span> · Global Ocean Wave Reanalysis (GLOBAL_MULTIYEAR_WAV_001_032) ·
+  Institut Teknologi Bandung · Oseanografi
+</footer>
+
+<script>
+let MASTER = [];
+let WINDROSE = [];
+let HARIAN = [];
+let BATHY = {};   // key: "lat_lon" → { depth, dist_coast }
+let charts = {};
+let mapInstance = null;
+let heatLayer = null;
+
+const ARAH = ['N','NE','E','SE','S','SW','W','NW'];
+const BULAN_LABEL = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agt','Sep','Okt','Nov','Des'];
+const MUSIM_BULAN = {
+  'Muson Barat': [12,1,2], 'Peralihan 1': [3,4,5],
+  'Muson Timur': [6,7,8], 'Peralihan 2': [9,10,11]
+};
+
+// Bounding box Indonesia (EEZ kasar) — untuk filter leaderboard, KPI, & param cards
+// Lon 95–141°E, Lat 11°S–6°N (wilayah perairan Indonesia, bukan Malaysia/PNG)
+// CATATAN PENTING: dist_coast di wpd_bathymetry.csv dihitung HANYA ke garis pantai
+// Indonesia (Cell 16 notebook, domain_geom difilter ADMIN=='Indonesia'). Titik laut
+// yang sebenarnya lebih dekat ke Malaysia/Timor Leste/PNG akan punya dist_coast yang
+// keliru besar (diukur ke pantai Indonesia terdekat, bukan pantai terdekat sebenarnya).
+// Fungsi ini dipakai untuk menyingkirkan titik-titik tersebut secara konsisten di
+// SEMUA tempat yang menampilkan dist_coast/SI (leaderboard, KPI, param card), bukan
+// cuma di leaderboard seperti sebelumnya.
+// CATATAN GEOGRAFI: ambang lat>4.5/lat>5.0 di bawah SENGAJA diletakkan di atas klaster
+// Kepulauan Natuna/Anambas (~lat 3–4.7°N, lon 106–110°E) yang sah milik Indonesia (Riau
+// Islands), bukan zona sengketa dengan Malaysia. Variasi dist_coast yang besar antar titik
+// berdekatan di sekitar lat~4° itu BUKAN bug — itu wajar untuk perairan kepulauan dengan
+// pulau-pulau kecil tersebar, beda dengan pesisir benua yang menyambung mulus.
+function isInIndonesianWaters(lat, lon) {
+  if (lat > 6.5 || lat < -11.5) return false;
+  if (lon < 94.5 || lon > 141.5) return false;
+  // Laut China Selatan bagian utara dekat Semenanjung Malaysia/Vietnam (di atas Natuna)
+  if (lat > 5.0 && lon >= 108 && lon <= 118) return false;
+  // Perairan utara di luar Sulawesi (dekat Filipina/Malaysia Timur), lon < 120 diragukan
+  if (lat > 4.5 && lon < 120) return false;
+  return true;
+}
+
+function mean(arr) { return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0; }
+
+function circularMeanDeg(degArr) {
+  if (!degArr.length) return 0;
+  let sx=0, sy=0;
+  degArr.forEach(d => { const r = d*Math.PI/180; sx += Math.sin(r); sy += Math.cos(r); });
+  let deg = Math.atan2(sx/degArr.length, sy/degArr.length) * 180/Math.PI;
+  return (deg + 360) % 360;
+}
+
+function wpdToColor(w) {
+  if (w >= 30) return '#E74C3C';
+  if (w >= 20) return '#F39C12';
+  if (w >= 10) return '#00D4FF';
+  if (w >= 5)  return '#00B894';
+  return '#3a5a85';
+}
+function wpdToRadius(w) {
+  if (w >= 30) return 6; if (w >= 20) return 5.5; if (w >= 10) return 5; return 4.2;
+}
+function kategoriWPD(w) {
+  if (w >= 30) return 'Sangat Tinggi';
+  if (w >= 20) return 'Tinggi';
+  if (w >= 10) return 'Sedang';
+  return 'Rendah';
+}
+function katClass(k) {
+  return k === 'Sangat Tinggi' ? 'kat-sangat-tinggi'
+       : k === 'Tinggi' ? 'kat-tinggi'
+       : k === 'Sedang' ? 'kat-sedang' : 'kat-rendah';
+}
+
+function getFilterState() {
+  const tahun = document.getElementById('filterTahun').value;
+  const mode  = document.getElementById('filterMode').value;
+  const musim = document.getElementById('filterMusim').value;
+  const bulan = document.getElementById('filterBulan').value;
+  return { tahun, mode, musim, bulan };
+}
+
+function isProjectionYear(tahun) {
+  return typeof tahun === 'string' && tahun.startsWith('proj_');
+}
+
+function projectionYearNumber(tahun) {
+  return Number(tahun.replace('proj_', ''));
+}
+
+let projectionCache = {}; // cache: "tahun_bulan" -> array of { latitude, longitude, WPD, Hs, Te }
+let projectionRegressionCache = null; // cache: { "lat_lon": { WPD:{a,c}, Hs:{a,c}, Te:{a,c} } } - fit sekali, reuse semua tahun/bulan
+
+function buildProjectionRegressions() {
+  if (projectionRegressionCache) return projectionRegressionCache;
+
+  const tahunBaseline = 2015;
+  const byCoordBulan = {}; // "lat_lon_bulan" -> [{x, WPD, Hs, Te}]
+
+  MASTER.forEach(r => {
+    const key = `${r.latitude.toFixed(3)}_${r.longitude.toFixed(3)}_${r.bulan}`;
+    if (!byCoordBulan[key]) byCoordBulan[key] = [];
+    byCoordBulan[key].push({ x: r.tahun - tahunBaseline, WPD: r.WPD, Hs: r.Hs, Te: r.Te });
+  });
+
+  function fitLinear(points, field) {
+    const n = points.length;
+    if (n < 2) return null;
+    const sumX = points.reduce((s,p)=>s+p.x,0);
+    const sumY = points.reduce((s,p)=>s+p[field],0);
+    const sumXY = points.reduce((s,p)=>s+p.x*p[field],0);
+    const sumX2 = points.reduce((s,p)=>s+p.x*p.x,0);
+    const denom = (n*sumX2 - sumX*sumX);
+    const a = denom !== 0 ? (n*sumXY - sumX*sumY) / denom : 0;
+    const c = (sumY - a*sumX) / n;
+    // simpan juga residual std untuk band ketidakpastian
+    const resid = points.map(p => p[field] - (a*p.x + c));
+    const sigma = Math.sqrt(mean(resid.map(r=>r*r)));
+    return { a, c, sigma };
+  }
+
+  const result = {};
+  Object.keys(byCoordBulan).forEach(key => {
+    const points = byCoordBulan[key];
+    const [lat, lon, bulan] = key.split('_');
+    const llKey = `${lat}_${lon}`;
+    if (!result[llKey]) result[llKey] = {};
+    result[llKey][bulan] = {
+      WPD: fitLinear(points, 'WPD'),
+      Hs:  fitLinear(points, 'Hs'),
+      Te:  fitLinear(points, 'Te')
+    };
+  });
+
+  projectionRegressionCache = { result, tahunBaseline };
+  return projectionRegressionCache;
+}
+
+// ── Regresi sirkular (sin/cos) untuk proyeksi arah gelombang dominan ──
+// Arah (0-360°) tidak bisa diregresi linear langsung (sirkular), jadi komponen
+// sin(Dir) dan cos(Dir) diregresi linear terhadap tahun secara terpisah, lalu
+// digabung balik lewat atan2(sin_proj, cos_proj) untuk dapat arah hasil proyeksi.
+function fitLinearSimple(points, field) {
+  const n = points.length;
+  if (n < 2) return { a: 0, c: mean(points.map(p=>p[field])), sigma: 0, n };
+  const sumX = points.reduce((s,p)=>s+p.x,0);
+  const sumY = points.reduce((s,p)=>s+p[field],0);
+  const sumXY = points.reduce((s,p)=>s+p.x*p[field],0);
+  const sumX2 = points.reduce((s,p)=>s+p.x*p.x,0);
+  const denom = (n*sumX2 - sumX*sumX);
+  const a = denom !== 0 ? (n*sumXY - sumX*sumY) / denom : 0;
+  const c = (sumY - a*sumX) / n;
+  const resid = points.map(p => p[field] - (a*p.x + c));
+  const sigma = Math.sqrt(mean(resid.map(r=>r*r)));
+  return { a, c, sigma, n };
+}
+
+function buildCircularRegression(yearlyDirPoints) {
+  // yearlyDirPoints: [{ x, dirDeg }] satu nilai arah rata-rata (circular mean) per tahun
+  const pts = yearlyDirPoints.map(p => ({
+    x: p.x,
+    sinV: Math.sin(p.dirDeg * Math.PI/180),
+    cosV: Math.cos(p.dirDeg * Math.PI/180)
+  }));
+  const regSin = fitLinearSimple(pts, 'sinV');
+  const regCos = fitLinearSimple(pts, 'cosV');
+  return { regSin, regCos, n: pts.length };
+}
+
+function projectDirectionDeg(circReg, x) {
+  if (!circReg || circReg.n < 2) return null;
+  const sinP = circReg.regSin.a * x + circReg.regSin.c;
+  const cosP = circReg.regCos.a * x + circReg.regCos.c;
+  let deg = Math.atan2(sinP, cosP) * 180/Math.PI;
+  return (deg + 360) % 360;
+}
+
+// Estimasi kasar simpangan sudut (derajat) dari sebaran residual sin/cos —
+// dipakai sebagai catatan tekstual ketidakpastian (bukan band visual, karena
+// polar chart kurang cocok dirender dengan pita ±SE seperti grafik garis)
+function projectDirectionSpreadDeg(circReg) {
+  if (!circReg || circReg.n < 3) return null;
+  const sigma = Math.sqrt(circReg.regSin.sigma**2 + circReg.regCos.sigma**2);
+  // sigma adalah simpangan pada unit lingkaran satuan; konversi kasar ke derajat (~57.3 per radian)
+  return Math.min(90, sigma * 57.3);
+}
+
+let dirRegressionNationalCache = {}; // { bulan: circReg } dari MASTER (nasional)
+function buildDirectionRegressionsNational(bulanNum) {
+  if (dirRegressionNationalCache[bulanNum]) return dirRegressionNationalCache[bulanNum];
+  const baseline = 2015;
+  const byTahun = {};
+  MASTER.filter(r => r.bulan === bulanNum && r.Dir != null).forEach(r => {
+    (byTahun[r.tahun] = byTahun[r.tahun] || []).push(r.Dir);
+  });
+  const pts = Object.entries(byTahun).map(([t, dirs]) => ({
+    x: Number(t) - baseline, dirDeg: circularMeanDeg(dirs)
+  }));
+  const reg = buildCircularRegression(pts);
+  dirRegressionNationalCache[bulanNum] = reg;
+  return reg;
+}
+
+function buildDirectionRegressionsForPoint(bulanNum) {
+  // selectedPointDaily: data harian, kelompokkan per tahun dulu (circular mean), baru regresi
+  const baseline = 2015;
+  const byTahun = {};
+  selectedPointDaily.filter(r => r.bulan === bulanNum && r.Dir != null).forEach(r => {
+    (byTahun[r.tahun] = byTahun[r.tahun] || []).push(r.Dir);
+  });
+  const pts = Object.entries(byTahun).map(([t, dirs]) => ({
+    x: Number(t) - baseline, dirDeg: circularMeanDeg(dirs)
+  }));
+  return buildCircularRegression(pts);
+}
+
+// Proyeksikan arah dominan gabungan untuk beberapa bulan (mode musim/tahunan):
+// proyeksikan arah tiap bulan secara sirkular lalu rata-ratakan secara sirkular juga
+function projectCombinedDirection(bulanList, projYear, isPoint) {
+  const baseline = 2015;
+  const x = projYear - baseline;
+  const dirs = [];
+  let spreadVals = [];
+  bulanList.forEach(b => {
+    const reg = isPoint ? buildDirectionRegressionsForPoint(b) : buildDirectionRegressionsNational(b);
+    const d = projectDirectionDeg(reg, x);
+    if (d != null) {
+      dirs.push(d);
+      const sp = projectDirectionSpreadDeg(reg);
+      if (sp != null) spreadVals.push(sp);
+    }
+  });
+  if (!dirs.length) return null;
+  return {
+    deg: circularMeanDeg(dirs),
+    spread: spreadVals.length ? mean(spreadVals) : null
+  };
+}
+
+// Bangun windrose proyeksi: ambil BENTUK/SPREAD histogram historis (8 sektor) lalu
+// rotasi supaya arah rata-rata sektornya bergeser sesuai hasil proyeksi sin/cos.
+// Pendekatan ini lebih jujur secara visual daripada meregresi 8 frekuensi sektor
+// secara independen (yang bisa menghasilkan bentuk histogram yang tidak koheren
+// secara fisis / tidak berjumlah 100%).
+function rotateWindroseBins(historicalBins, projectedDeg) {
+  const total = historicalBins.reduce((a,b)=>a+b, 0);
+  if (total <= 0) return historicalBins;
+  // Hitung arah rata-rata (circular, berbobot frekuensi) dari histogram historis
+  let sx = 0, sy = 0;
+  historicalBins.forEach((freq, i) => {
+    const centerDeg = i * 45; // N=0,NE=45,...
+    const r = centerDeg * Math.PI/180;
+    sx += freq * Math.sin(r);
+    sy += freq * Math.cos(r);
+  });
+  const historicalMeanDeg = (Math.atan2(sx, sy) * 180/Math.PI + 360) % 360;
+  const shiftDeg = ((projectedDeg - historicalMeanDeg) % 360 + 360) % 360;
+  const shiftBins = Math.round(shiftDeg / 45) % 8;
+  if (shiftBins === 0) return historicalBins;
+  const rotated = historicalBins.map(() => 0);
+  historicalBins.forEach((freq, i) => { rotated[(i + shiftBins) % 8] = freq; });
+  return rotated;
+}
+
+
+function getProjectedRows(tahunProyeksi, bulanFilter) {
+  // bulanFilter: null = semua bulan, atau array bulan (untuk musim), atau single bulan
+  const cacheKey = `${tahunProyeksi}_${bulanFilter ? bulanFilter.join(',') : 'all'}`;
+  if (projectionCache[cacheKey]) return projectionCache[cacheKey];
+
+  const { result, tahunBaseline } = buildProjectionRegressions();
+  const x = tahunProyeksi - tahunBaseline;
+  const bulanList = bulanFilter || [1,2,3,4,5,6,7,8,9,10,11,12];
+
+  const rows = [];
+  Object.keys(result).forEach(llKey => {
+    const [lat, lon] = llKey.split('_').map(Number);
+    bulanList.forEach(b => {
+      const reg = result[llKey][b];
+      if (!reg || !reg.WPD) return;
+      const wpd = Math.max(0, reg.WPD.a*x + reg.WPD.c);
+      const hs  = Math.max(0, reg.Hs ? reg.Hs.a*x + reg.Hs.c : 0);
+      const te  = Math.max(0, reg.Te ? reg.Te.a*x + reg.Te.c : 0);
+      rows.push({
+        latitude: lat, longitude: lon, tahun: tahunProyeksi, bulan: b,
+        WPD: +wpd.toFixed(3), Hs: +hs.toFixed(3), Te: +te.toFixed(3),
+        Dir: null, // arah tidak diproyeksikan (tidak ada tren arah yang valid secara fisis)
+        _isProjection: true,
+        _sigma: reg.WPD.sigma
+      });
+    });
+  });
+
+  projectionCache[cacheKey] = rows;
+  return rows;
+}
+
+function filteredMaster() {
+  const { tahun, mode, musim, bulan } = getFilterState();
+
+  if (isProjectionYear(tahun)) {
+    const ty = projectionYearNumber(tahun);
+    let bulanFilter = null;
+    if (mode === 'bulan') bulanFilter = [Number(bulan)];
+    else if (musim !== 'all') bulanFilter = MUSIM_BULAN[musim];
+    return getProjectedRows(ty, bulanFilter);
+  }
+
+  let rows = MASTER;
+  if (tahun !== 'all') rows = rows.filter(r => r.tahun === Number(tahun));
+  if (mode === 'bulan') {
+    rows = rows.filter(r => r.bulan === Number(bulan));
+  } else {
+    if (musim !== 'all') {
+      const bulanSet = MUSIM_BULAN[musim];
+      rows = rows.filter(r => bulanSet.includes(r.bulan));
+    }
+  }
+  return rows;
+}
+
+function periodeLabel() {
+  const { tahun, mode, musim, bulan } = getFilterState();
+  const tahunTxt = isProjectionYear(tahun)
+    ? `${projectionYearNumber(tahun)} (Proyeksi)`
+    : (tahun === 'all' ? 'Semua Tahun' : tahun);
+  let waktuTxt;
+  if (mode === 'bulan') waktuTxt = BULAN_LABEL[Number(bulan)-1];
+  else waktuTxt = musim === 'all' ? 'Semua Musim' : musim;
+  return `${tahunTxt} · ${waktuTxt}`;
+}
+
+function aggregateByCoord(rows) {
+  const map = new Map();
+  rows.forEach(r => {
+    const key = r.latitude + '_' + r.longitude;
+    if (!map.has(key)) map.set(key, { latitude: r.latitude, longitude: r.longitude, wpds: [], hss: [], tes: [] });
+    const v = map.get(key);
+    v.wpds.push(r.WPD);
+    v.hss.push(r.Hs);
+    v.tes.push(r.Te);
+  });
+  const out = [];
+  map.forEach(v => out.push({
+    latitude: v.latitude,
+    longitude: v.longitude,
+    WPD: mean(v.wpds),
+    Hs: mean(v.hss),
+    Te: mean(v.tes)
+  }));
+  return out;
+}
+
+let mapBounds = null;
+let coordIndex = null;
+let indoGeoJSON = null;       // boundary Indonesia, dimuat sekali di awal
+let currentCoordData = [];    // titik aktif sesuai filter, untuk hover lookup
+let hoverMarker = null;
+let selectedMarker = null;
+let selectedPoint = null;     // { latitude, longitude } titik yang diklik dari leaderboard/peta
+let siCache = null;           // { wpdMin, wpdMax, cvMin, cvMax, cvByCoord } - dihitung sekali per refreshAll
+let TITIK_INDEX = [];         // dari titik_index.csv: { latitude, longitude, filename }
+let selectedPointDaily = null;// data harian (10 tahun) untuk titik yang sedang dipilih, di-fetch on-demand
+let loadingPointData = false;
+let CV_PRECOMPUTED = {};      // dari wpd_cv_precomputed.csv, di-index ulang saat load: { filterKey: { latlonKey: cv } }
+const HEATMAP_RES = 220;
+
+function initMap() {
+  mapInstance = L.map('map', { center: [-2, 118], zoom: 4, zoomControl: true });
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© CartoDB', subdomains: 'abcd', maxZoom: 10, className: 'base-tile-bright'
+  }).addTo(mapInstance);
+
+  mapInstance.on('mousemove', onMapHover);
+  mapInstance.on('click', onMapClick);
+  mapInstance.on('mouseout', () => { if (hoverMarker) hoverMarker.closeTooltip(); });
+}
+
+// ── Ray-casting point-in-polygon, mendukung MultiPolygon/Polygon GeoJSON ──
+function pointInRing(lon, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    const intersect = ((yi > lat) !== (yj > lat)) &&
+      (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+function pointInPolygonCoords(lon, lat, polyCoords) {
+  // polyCoords: [outerRing, hole1, hole2, ...]
+  if (!pointInRing(lon, lat, polyCoords[0])) return false;
+  for (let h = 1; h < polyCoords.length; h++) {
+    if (pointInRing(lon, lat, polyCoords[h])) return false; // di dalam lubang -> bukan darat
+  }
+  return true;
+}
+function isOnLand(lon, lat) {
+  if (!indoGeoJSON) return false;
+  // Support FeatureCollection, Feature, atau langsung Geometry
+  let features = [];
+  if (indoGeoJSON.type === 'FeatureCollection') {
+    features = indoGeoJSON.features;
+  } else if (indoGeoJSON.type === 'Feature') {
+    features = [indoGeoJSON];
+  } else {
+    // Langsung geometry
+    features = [{ geometry: indoGeoJSON }];
+  }
+  for (const f of features) {
+    const geom = f.geometry || f;
+    if (!geom) continue;
+    if (geom.type === 'Polygon') {
+      if (pointInPolygonCoords(lon, lat, geom.coordinates)) return true;
+    } else if (geom.type === 'MultiPolygon') {
+      for (const poly of geom.coordinates) {
+        if (pointInPolygonCoords(lon, lat, poly)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function colorStops() {
+  return [
+    { v: 0,  c: [22, 41, 74]   },
+    { v: 5,  c: [0, 184, 148]  },
+    { v: 10, c: [0, 212, 255]  },
+    { v: 20, c: [243, 156, 18] },
+    { v: 30, c: [231, 76, 60]  },
+  ];
+}
+function wpdToRGB(w) {
+  const stops = colorStops();
+  if (w <= stops[0].v) return stops[0].c;
+  if (w >= stops[stops.length-1].v) return stops[stops.length-1].c;
+  for (let i = 0; i < stops.length-1; i++) {
+    const a = stops[i], b = stops[i+1];
+    if (w >= a.v && w <= b.v) {
+      const t = (w - a.v) / (b.v - a.v);
+      return [
+        Math.round(a.c[0] + (b.c[0]-a.c[0])*t),
+        Math.round(a.c[1] + (b.c[1]-a.c[1])*t),
+        Math.round(a.c[2] + (b.c[2]-a.c[2])*t),
+      ];
+    }
+  }
+  return stops[stops.length-1].c;
+}
+
+function buildSpatialGrid(coordData, cellSize) {
+  const grid = new Map();
+  coordData.forEach(p => {
+    const gx = Math.floor(p.longitude / cellSize);
+    const gy = Math.floor(p.latitude / cellSize);
+    const key = gx + '_' + gy;
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push(p);
+  });
+  return grid;
+}
+
+function idwLookup(lat, lon, grid, cellSize, maxGapDeg) {
+  const gx = Math.floor(lon / cellSize);
+  const gy = Math.floor(lat / cellSize);
+  let candidates = [];
+  for (let dx=-1; dx<=1; dx++) {
+    for (let dy=-1; dy<=1; dy++) {
+      const key = (gx+dx) + '_' + (gy+dy);
+      if (grid.has(key)) candidates = candidates.concat(grid.get(key));
+    }
+  }
+  if (!candidates.length) return null;
+  let sumW = 0, sumWV = 0, minDist = Infinity, nearestPt = null;
+  for (const p of candidates) {
+    const dLat = lat - p.latitude, dLon = lon - p.longitude;
+    const dist = Math.sqrt(dLat*dLat + dLon*dLon);
+    if (dist < minDist) { minDist = dist; nearestPt = p; }
+    const ww = dist < 1e-6 ? 1e9 : 1/(dist*dist);
+    sumW += ww; sumWV += ww * p.WPD;
+  }
+  if (minDist > maxGapDeg) return null;
+  return { value: sumWV / sumW, nearest: nearestPt, nearestDist: minDist };
+}
+
+function renderMap(coordData) {
+  if (heatLayer) mapInstance.removeLayer(heatLayer);
+  currentCoordData = coordData;
+  if (!coordData.length) return;
+
+  const lats = coordData.map(p => p.latitude);
+  const lons = coordData.map(p => p.longitude);
+  const latMin = Math.min(...lats), latMax = Math.max(...lats);
+  const lonMin = Math.min(...lons), lonMax = Math.max(...lons);
+  const latSpan = latMax - latMin, lonSpan = lonMax - lonMin;
+
+  const w = HEATMAP_RES;
+  const h = Math.round(HEATMAP_RES * (latSpan / lonSpan));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const imgData = ctx.createImageData(w, h);
+
+  const cellSize = Math.max(latSpan, lonSpan) / 25;
+  const grid = buildSpatialGrid(coordData, cellSize);
+  const maxGapDeg = cellSize * 2.6;
+
+  for (let py = 0; py < h; py++) {
+    const lat = latMax - (py / (h-1)) * latSpan;
+    for (let px = 0; px < w; px++) {
+      const lon = lonMin + (px / (w-1)) * lonSpan;
+      const idx = (py * w + px) * 4;
+
+      if (isOnLand(lon, lat)) {
+        imgData.data[idx+3] = 0;
+        continue;
+      }
+      const result = idwLookup(lat, lon, grid, cellSize, maxGapDeg);
+      if (result === null) {
+        imgData.data[idx+3] = 0;
+      } else {
+        const [r,g,b] = wpdToRGB(result.value);
+        imgData.data[idx] = r; imgData.data[idx+1] = g; imgData.data[idx+2] = b;
+        imgData.data[idx+3] = 235;
+      }
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+
+  const bounds = [[latMin, lonMin], [latMax, lonMax]];
+  heatLayer = L.imageOverlay(canvas.toDataURL(), bounds, { opacity: 0.88, interactive: false });
+  heatLayer.addTo(mapInstance);
+  mapBounds = bounds;
+
+  // Simpan grid & param untuk hover lookup real-time (tanpa render ulang gambar)
+  coordIndex = { grid, cellSize, maxGapDeg };
+}
+
+function buildSICache(filteredRows, coordData) {
+  const wpds = coordData.map(r => r.WPD);
+  const wpdMin = Math.min(...wpds), wpdMax = Math.max(...wpds);
+
+  const byCoord = {};
+  filteredRows.forEach(r => {
+    const kk = r.latitude.toFixed(3)+'_'+r.longitude.toFixed(3);
+    if (!byCoord[kk]) byCoord[kk] = [];
+    byCoord[kk].push(r.WPD);
+  });
+  const cvByCoord = {};
+  Object.keys(byCoord).forEach(kk => {
+    const arr = byCoord[kk];
+    const mu = mean(arr);
+    cvByCoord[kk] = mu > 0 ? Math.sqrt(mean(arr.map(v=>(v-mu)**2)))/mu : 0;
+  });
+  const cvVals = Object.values(cvByCoord);
+  const cvMin = cvVals.length ? Math.min(...cvVals) : 0;
+  const cvMax = cvVals.length ? Math.max(...cvVals) : 0;
+
+  return { wpdMin, wpdMax, cvMin, cvMax, cvByCoord };
+}
+
+function filterKeyForCV() {
+  const { mode, bulan, musim, tahun } = getFilterState();
+  if (mode === 'bulan') return `bulan_${bulan}_${tahun}`;
+  if (musim !== 'all') return `musim_${musim}_${tahun}`;
+  return `tahunan_${tahun}`;
+}
+
+function rowsMatchFilter(rows) {
+  // Filter baris data harian (dari 1 file titik) sesuai filter waktu aktif
+  const { mode, bulan, musim, tahun } = getFilterState();
+  let out = rows;
+  if (tahun !== 'all') out = out.filter(r => r.tahun === Number(tahun));
+  if (mode === 'bulan') out = out.filter(r => r.bulan === Number(bulan));
+  else if (musim !== 'all') out = out.filter(r => MUSIM_BULAN[musim].includes(r.bulan));
+  return out;
+}
+
+function getPrecomputedCV() {
+  const { tahun, mode, musim, bulan } = getFilterState();
+
+  if (isProjectionYear(tahun)) {
+    // CV proyeksi = rata-rata CV historis (2015-2024) untuk filter bulan/musim yang sama,
+    // diasumsikan pola variabilitas historis tetap berlaku ke depan
+    let keysToAvg = [];
+    if (mode === 'bulan') {
+      keysToAvg = [...Array(10)].map((_, i) => `bulan_${bulan}_${2015+i}`);
+    } else if (musim !== 'all') {
+      keysToAvg = [...Array(10)].map((_, i) => `musim_${musim}_${2015+i}`);
+    } else {
+      keysToAvg = [...Array(10)].map((_, i) => `tahunan_${2015+i}`);
+    }
+
+    const merged = {};
+    const counts = {};
+    keysToAvg.forEach(k => {
+      const map = CV_PRECOMPUTED[k];
+      if (!map) return;
+      Object.keys(map).forEach(llKey => {
+        merged[llKey] = (merged[llKey] || 0) + map[llKey];
+        counts[llKey] = (counts[llKey] || 0) + 1;
+      });
+    });
+    const avgMap = {};
+    Object.keys(merged).forEach(llKey => { avgMap[llKey] = merged[llKey] / counts[llKey]; });
+    return Object.keys(avgMap).length ? avgMap : null;
+  }
+
+  const key = filterKeyForCV();
+  return CV_PRECOMPUTED[key] || null;
+}
+
+function computeSIForPoint(p, bathy, dailyCVMap, dailyCVBounds) {
+  if (!siCache) return { SI: 0, cv: 0 };
+  const k = p.latitude.toFixed(3)+'_'+p.longitude.toFixed(3);
+  const { wpdMin, wpdMax, cvByCoord } = siCache;
+  let { cvMin, cvMax } = siCache;
+
+  let cvRaw;
+  if (dailyCVMap && dailyCVMap[k] !== undefined) {
+    cvRaw = dailyCVMap[k];
+    if (dailyCVBounds) { cvMin = dailyCVBounds.min; cvMax = dailyCVBounds.max; }
+  } else {
+    cvRaw = cvByCoord[k] ?? 0;
+  }
+
+  const Es  = wpdMax > wpdMin ? 100*(p.WPD - wpdMin)/(wpdMax - wpdMin) : 0;
+  const CVs = cvMax > cvMin ? 100*(1 - (cvRaw - cvMin)/(cvMax - cvMin)) : 0;
+  const Ds  = depthScore(bathy.depth ?? 0);
+  const Dis = distScore(bathy.dist_coast ?? 0);
+  const SI  = 0.45*Es + 0.25*CVs + 0.20*Ds + 0.10*Dis;
+  return { SI, cv: cvRaw*100 };
+}
+
+function onMapHover(e) {
+  if (!coordIndex || !currentCoordData.length) return;
+  const { lat, lng } = e.latlng;
+
+  if (isOnLand(lng, lat)) {
+    if (hoverMarker) hoverMarker.closeTooltip();
+    return;
+  }
+
+  showTooltipAt(lat, lng);
+}
+
+function showTooltipAt(lat, lng) {
+  const result = idwLookup(lat, lng, coordIndex.grid, coordIndex.cellSize, coordIndex.maxGapDeg);
+  if (!result) { if (hoverMarker) hoverMarker.closeTooltip(); return; }
+
+  const p = result.nearest;
+  const k = p.latitude.toFixed(3)+'_'+p.longitude.toFixed(3);
+  const bathy = BATHY[k] || {};
+
+  const dailyCVMap = getPrecomputedCV();
+  let dailyCVBounds = null;
+  if (dailyCVMap) {
+    const cvVals = Object.values(dailyCVMap);
+    dailyCVBounds = cvVals.length ? { min: Math.min(...cvVals), max: Math.max(...cvVals) } : null;
+  }
+
+  const { SI, cv } = computeSIForPoint(p, bathy, dailyCVMap, dailyCVBounds);
+  renderHoverTooltip(lat, lng, p, bathy, result, SI, cv, !dailyCVMap);
+}
+
+function renderHoverTooltip(lat, lng, p, bathy, result, SI, cv, isEstimate) {
+  const depthTxt  = bathy.depth != null ? bathy.depth.toFixed(0)+' m' : '—';
+  const inIndo    = isInIndonesianWaters(p.latitude, p.longitude);
+  const distTxt   = bathy.dist_coast != null
+    ? bathy.dist_coast.toFixed(1)+' km' + (inIndo ? '' : ' ⚠️')
+    : '—';
+  const hsTxt     = p.Hs != null ? p.Hs.toFixed(2)+' m' : '—';
+  const teTxt     = p.Te != null ? p.Te.toFixed(2)+' s' : '—';
+  const cvLabel   = isEstimate ? `~${cv.toFixed(1)}% (estimasi bulanan)` : `${cv.toFixed(1)}% (harian)`;
+  const distWarn  = inIndo ? '' : `<br><span style="color:var(--amber);font-size:0.62rem">⚠️ di luar cakupan filter perairan Indonesia — jarak diukur ke pantai Indonesia, bukan ke pantai terdekat sebenarnya</span>`;
+
+  if (!hoverMarker) {
+    hoverMarker = L.circleMarker([lat, lng], { radius: 0, opacity: 0, fillOpacity: 0 }).addTo(mapInstance);
+  }
+  hoverMarker.setLatLng([lat, lng]);
+  hoverMarker.unbindTooltip();
+  hoverMarker.bindTooltip(`
+    <b style="color:var(--cyan)">${lat.toFixed(2)}°, ${lng.toFixed(2)}°</b><br>
+    <span style="color:var(--amber)">WPD:</span> ${result.value.toFixed(2)} kW/m &nbsp;
+    <span style="color:var(--amber);font-weight:700">SI: ${SI.toFixed(1)}</span><br>
+    <span style="color:var(--seafoam)">Hs:</span> ${hsTxt} &nbsp;
+    <span style="color:var(--purple)">Te:</span> ${teTxt}<br>
+    <span style="color:var(--cyan)">Kedalaman:</span> ${depthTxt}<br>
+    <span style="color:var(--amber)">CV:</span> ${cvLabel} &nbsp;
+    <span style="color:var(--seafoam)">Jarak pantai Indo:</span> ${distTxt}<br>
+    <span style="color:var(--muted);font-size:0.65rem">titik terdekat ${result.nearestDist.toFixed(2)}° dari kursor · klik untuk pilih titik ini</span>${distWarn}
+  `, { permanent: true, direction: 'top', offset: [0, -4] }).openTooltip();
+}
+
+function onMapClick(e) {
+  if (!coordIndex || !currentCoordData.length) return;
+  const { lat, lng } = e.latlng;
+  if (isOnLand(lng, lat)) return;
+  const result = idwLookup(lat, lng, coordIndex.grid, coordIndex.cellSize, coordIndex.maxGapDeg);
+  if (!result) return;
+  selectPoint(result.nearest.latitude, result.nearest.longitude);
+}
+
+async function selectPoint(lat, lon) {
+  selectedPoint = { latitude: lat, longitude: lon };
+
+  if (selectedMarker) mapInstance.removeLayer(selectedMarker);
+  selectedMarker = L.marker([lat, lon], {
+    icon: L.divIcon({
+      className: '',
+      html: `<div style="width:16px;height:16px;border-radius:50%;background:var(--amber);border:3px solid white;box-shadow:0 0 10px rgba(243,156,18,0.8)"></div>`,
+      iconSize: [16,16], iconAnchor: [8,8]
+    })
+  }).addTo(mapInstance);
+
+  mapInstance.flyTo([lat, lon], Math.max(mapInstance.getZoom(), 6), { duration: 0.8 });
+
+  // Tampilkan tooltip langsung di titik terpilih, tanpa perlu hover manual
+  if (coordIndex && currentCoordData.length) {
+    showTooltipAt(lat, lon);
+  }
+
+  document.getElementById('selectedPointBanner').style.display = 'flex';
+  document.getElementById('selectedPointLabel').textContent = `${lat.toFixed(2)}°, ${lon.toFixed(2)}° (memuat data harian...)`;
+
+  selectedPointDaily = null;
+  await fetchPointDaily(lat, lon);
+
+  document.getElementById('selectedPointLabel').textContent = selectedPointDaily
+    ? `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`
+    : `${lat.toFixed(2)}°, ${lon.toFixed(2)}° (data harian tidak tersedia)`;
+
+  updateSelectedPointStats();
+  refreshChartsForSelection();
+}
+
+function updateSelectedPointStats() {
+  const statsEl = document.getElementById('selectedPointStats');
+  if (!selectedPointDaily) { statsEl.textContent = ''; return; }
+  const rows = selectedDailyFiltered();
+  if (!rows.length) { statsEl.textContent = 'CV: — (tidak ada data pada filter ini)'; return; }
+  const wpds = rows.map(r => r.WPD);
+  const mu = mean(wpds);
+  const sigma = Math.sqrt(mean(wpds.map(v => (v-mu)**2)));
+  const cv = mu > 0 ? (sigma/mu*100) : 0;
+  statsEl.textContent = `WPD: ${mu.toFixed(2)} kW/m · CV (harian, n=${rows.length}): ${cv.toFixed(1)}%`;
+}
+
+function clearSelection() {
+  selectedPoint = null;
+  selectedPointDaily = null;
+  if (selectedMarker) { mapInstance.removeLayer(selectedMarker); selectedMarker = null; }
+  if (hoverMarker) { hoverMarker.closeTooltip(); }
+  document.getElementById('selectedPointBanner').style.display = 'none';
+  document.getElementById('selectedPointStats').textContent = '';
+  refreshChartsForSelection();
+}
+
+function findTitikFilename(lat, lon) {
+  if (!TITIK_INDEX.length) return null;
+  let best = null, bestDist = Infinity;
+  for (const t of TITIK_INDEX) {
+    const d = Math.abs(t.latitude - lat) + Math.abs(t.longitude - lon);
+    if (d < bestDist) { bestDist = d; best = t; }
+  }
+  return best ? best.filename : null;
+}
+
+async function fetchPointDaily(lat, lon) {
+  const fname = findTitikFilename(lat, lon);
+  if (!fname) { selectedPointDaily = null; return; }
+  try {
+    loadingPointData = true;
+    const data = await loadCSV(`output/titik/${fname}`);
+    selectedPointDaily = data.filter(r => r.tahun != null && r.Hs != null);
+  } catch (e) {
+    console.warn('Gagal memuat data harian titik:', e.message);
+    selectedPointDaily = null;
+  } finally {
+    loadingPointData = false;
+  }
+}
+
+function renderKPI(rows, coordData) {
+  const wpds = rows.map(r => r.WPD);
+  const rata = mean(wpds);
+  const maxPt = coordData.reduce((a,b) => (b.WPD > (a ? a.WPD : -1) ? b : a), null);
+
+  document.getElementById('kpiRataRata').textContent = rata.toFixed(1);
+  document.getElementById('kpiTertinggi').textContent = maxPt ? maxPt.WPD.toFixed(1) : '—';
+  document.getElementById('kpiTertinggiLok').textContent = maxPt
+    ? `kW/m · (${maxPt.latitude.toFixed(1)}°, ${maxPt.longitude.toFixed(1)}°)` : 'kW/m';
+  document.getElementById('kpiTitik').textContent = coordData.length.toLocaleString();
+  document.getElementById('kpiPeriode').textContent = periodeLabel();
+}
+
+function renderParamCards(rows, coordData) {
+  const { tahun, mode, musim, bulan } = getFilterState();
+  const hs = mean(rows.map(r => r.Hs));
+  const te = mean(rows.map(r => r.Te));
+
+  // Arah gelombang: proyeksi tidak punya Dir valid, fallback ke pola historis filter yang sama
+  let dirSource = rows;
+  if (isProjectionYear(tahun)) {
+    let histRows = MASTER;
+    if (mode === 'bulan') histRows = histRows.filter(r => r.bulan === Number(bulan));
+    else if (musim !== 'all') histRows = histRows.filter(r => MUSIM_BULAN[musim].includes(r.bulan));
+    dirSource = histRows;
+  }
+  const dir = circularMeanDeg(dirSource.map(r => r.Dir).filter(d => d != null));
+
+  // CV = σ/μ dari WPD
+  const wpds = coordData.map(r => r.WPD);
+  const mu = mean(wpds);
+  const sigma = Math.sqrt(mean(wpds.map(v => (v-mu)**2)));
+  const cv = mu > 0 ? (sigma/mu*100) : 0;
+
+  // Rata-rata jarak ke pantai dari BATHY — hanya titik perairan Indonesia,
+  // karena dist_coast dihitung khusus ke pantai Indonesia (lihat catatan di isInIndonesianWaters)
+  let distVals = coordData
+    .filter(r => isInIndonesianWaters(r.latitude, r.longitude))
+    .map(r => {
+      const k = r.latitude.toFixed(3)+'_'+r.longitude.toFixed(3);
+      return BATHY[k] ? BATHY[k].dist_coast : null;
+    }).filter(v => v !== null);
+  const distMean = distVals.length ? mean(distVals) : null;
+
+  document.getElementById('paramHs').innerHTML = hs.toFixed(2) + '<span class="param-unit"> m</span>';
+  document.getElementById('paramTe').innerHTML = te.toFixed(2) + '<span class="param-unit"> s</span>';
+  document.getElementById('paramDir').innerHTML = dir.toFixed(0) + '<span class="param-unit">° (' + arahDariDerajat(dir) + ')</span>';
+  document.getElementById('paramCV').innerHTML = cv.toFixed(1) + '<span class="param-unit"> %</span>';
+  document.getElementById('paramDist').innerHTML = distMean !== null
+    ? distMean.toFixed(1) + '<span class="param-unit"> km</span>'
+    : '<span class="param-na">—</span>';
+}
+function arahDariDerajat(deg) {
+  const idx = Math.round(deg / 45) % 8;
+  return ARAH[idx];
+}
+
+function depthScore(d) {
+  if (d >= 50 && d <= 150) return 100;
+  if ((d >= 30 && d < 50) || (d > 150 && d <= 200)) return 75;
+  if ((d >= 20 && d < 30) || (d > 200 && d <= 300)) return 50;
+  return 25;
+}
+
+function distScore(d) {
+  if (d >= 10 && d <= 30) return 100;
+  if (d > 30 && d <= 60) return 75;
+  if (d > 60 && d <= 100) return 50;
+  return 25;
+}
+
+// (computeSI lama dihapus — digantikan buildSICache + computeSIForPoint, dipanggil sekali per refresh)
+
+function renderLeaderboard(coordData) {
+  siCache = buildSICache(filteredMaster(), coordData);
+  const subtitleEl = document.querySelector('#leaderboardBody').closest('.panel').querySelector('.panel-subtitle');
+
+  const dailyCVMap = getPrecomputedCV();
+  let dailyCVBounds = null;
+  if (dailyCVMap) {
+    const cvVals = Object.values(dailyCVMap);
+    dailyCVBounds = cvVals.length ? { min: Math.min(...cvVals), max: Math.max(...cvVals) } : null;
+    if (subtitleEl) subtitleEl.textContent = 'Top 10 titik terbaik · SI = 0.45×E(bulanan) + 0.25×CV(harian) + 0.20×Depth + 0.10×Distance';
+  } else {
+    if (subtitleEl) subtitleEl.textContent = 'Top 10 titik terbaik · SI = 0.45×E(bulanan) + 0.25×CV(bulanan) + 0.20×Depth + 0.10×Distance (data CV harian tidak tersedia)';
+  }
+
+  renderLeaderboardRows(coordData, dailyCVMap, dailyCVBounds);
+}
+
+function renderLeaderboardRows(coordData, dailyCVMap, dailyCVBounds) {
+  // Filter hanya titik dalam perairan Indonesia (bukan Laut China Selatan/Malaysia/PNG)
+  const indoData = coordData.filter(r => isInIndonesianWaters(r.latitude, r.longitude));
+  const scored = indoData.map(r => {
+    const k = r.latitude.toFixed(3)+'_'+r.longitude.toFixed(3);
+    const bathy = BATHY[k] || { depth: 0, dist_coast: 0 };
+    const { SI, cv } = computeSIForPoint(r, bathy, dailyCVMap, dailyCVBounds);
+    return { ...r, SI: +SI.toFixed(2), cv, depth: bathy.depth, dist_coast: bathy.dist_coast };
+  });
+  const top10 = [...scored].sort((a,b) => b.SI - a.SI).slice(0, 10);
+  const tbody = document.getElementById('leaderboardBody');
+  if (!top10.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">Data tidak tersedia</td></tr>';
+    return;
+  }
+  tbody.innerHTML = top10.map((row, i) => {
+    const rank = i + 1;
+    const rankClass = rank===1?'rank-1':rank===2?'rank-2':rank===3?'rank-3':'rank-other';
+    const kat = kategoriWPD(row.WPD);
+    return `<tr class="leaderboard-row" data-lat="${row.latitude}" data-lon="${row.longitude}" style="cursor:pointer">
+      <td><span class="rank-badge ${rankClass}">${rank}</span></td>
+      <td style="color:var(--muted);font-size:0.73rem">${row.latitude.toFixed(2)}°, ${row.longitude.toFixed(2)}°</td>
+      <td style="font-weight:600;color:var(--cyan)">${row.WPD.toFixed(2)}</td>
+      <td style="font-weight:700;color:var(--amber)">${row.SI.toFixed(1)}</td>
+      <td><span class="kategori-badge ${katClass(kat)}">${kat}</span></td>
+    </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll('.leaderboard-row').forEach(tr => {
+    tr.addEventListener('click', () => {
+      const lat = Number(tr.dataset.lat), lon = Number(tr.dataset.lon);
+      selectPoint(lat, lon);
+    });
+  });
+}
+
+function chartLineOpts(unit) {
+  return {
+    responsive:true, maintainAspectRatio:false,
+    plugins: { legend:{display:false}, tooltip:{backgroundColor:'#16294A',titleColor:'#E8F4FD',bodyColor:'#7A9AB8'} },
+    scales: {
+      x: { ticks:{color:'#7A9AB8'}, grid:{color:'rgba(255,255,255,0.05)'} },
+      y: { ticks:{color:'#7A9AB8'}, grid:{color:'rgba(255,255,255,0.05)'}, title:{display:true,text:unit,color:'#7A9AB8'} }
+    }
+  };
+}
+
+// ── STL-like decomposition helper ──
+// Proyeksi = pola musiman historis rata-rata + tren linear dari deviasi musiman
+// Lebih akurat dari regresi mentah karena memisahkan komponen musiman yang stabil
+function buildSTLRegression(field, sourceRows) {
+  // sourceRows = MASTER rows (atau selectedPointDaily)
+  // 1. Hitung rata-rata musiman per bulan (baseline musiman)
+  const seasonal = {};
+  for (let b = 1; b <= 12; b++) {
+    const vals = sourceRows.filter(r => r.bulan === b).map(r => r[field]);
+    seasonal[b] = vals.length ? mean(vals) : 0;
+  }
+  // 2. Hitung overall mean
+  const overallMean = mean(Object.values(seasonal));
+  // 3. Per tahun: hitung residual dari musiman, fit tren linear
+  const byTahun = {};
+  sourceRows.forEach(r => {
+    if (!byTahun[r.tahun]) byTahun[r.tahun] = [];
+    byTahun[r.tahun].push(r[field] - seasonal[r.bulan]);
+  });
+  const baseline = 2015;
+  const pts = Object.entries(byTahun).map(([t, vals]) => ({ x: Number(t)-baseline, y: mean(vals) }));
+  let a = 0, c = 0, n = pts.length, xbar = 0, sxx = 1, sigma = 0;
+  if (pts.length >= 2) {
+    const sx=pts.reduce((s,p)=>s+p.x,0), sy=pts.reduce((s,p)=>s+p.y,0);
+    const sxy=pts.reduce((s,p)=>s+p.x*p.y,0), sx2=pts.reduce((s,p)=>s+p.x*p.x,0);
+    const d=n*sx2-sx*sx;
+    a = d ? (n*sxy-sx*sy)/d : 0;
+    c = (sy-a*sx)/n;
+    xbar = sx/n;
+    sxx = pts.reduce((s,p)=>s+(p.x-xbar)*(p.x-xbar),0) || 1;
+    const resid = pts.map(p => p.y - (a*p.x+c));
+    sigma = n > 2 ? Math.sqrt(resid.reduce((s,r)=>s+r*r,0)/(n-2)) : Math.sqrt(mean(resid.map(r=>r*r)));
+  }
+  return { seasonal, a, c, baseline, overallMean, n, xbar, sxx, sigma };
+}
+
+function stlProject(reg, bulan, projYear) {
+  const x = projYear - reg.baseline;
+  const trendResidual = reg.a * x + reg.c;
+  return Math.max(0, reg.seasonal[bulan] + trendResidual);
+}
+
+// Lebar interval prediksi (≈95%) yang melebar makin jauh dari rentang data historis (2015–2024)
+// SE(x) = sigma * sqrt(1 + 1/n + (x-xbar)^2/Sxx)  — bentuk baku interval prediksi regresi linear
+const T_CRIT = 2.31; // approx t(.975, df=8) untuk n≈10 tahun data historis
+function predictionSE(reg, x) {
+  if (!reg.n || reg.n < 3) return 0;
+  return reg.sigma * Math.sqrt(1 + 1/reg.n + Math.pow(x - reg.xbar, 2) / reg.sxx);
+}
+function stlProjectBand(reg, bulan, projYear) {
+  const x = projYear - reg.baseline;
+  const yhat = stlProject(reg, bulan, projYear);
+  const se = predictionSE(reg, x) ;
+  const half = T_CRIT * se;
+  return { y: yhat, lower: Math.max(0, yhat - half), upper: yhat + half };
+}
+
+// ── Validasi out-of-sample (tanpa data baru): fit model STL pakai 2015–2022 saja,
+//    lalu uji prediksinya terhadap data ASLI 2023 & 2024 yang sengaja disisihkan.
+//    Ini memberi angka akurasi nyata untuk model proyeksi, bukan asumsi.
+function computeOutOfSampleSkill(field) {
+  const trainRows = MASTER.filter(r => r.tahun <= 2022);
+  const testRows  = MASTER.filter(r => r.tahun >= 2023);
+  if (!trainRows.length || !testRows.length) return null;
+  const reg = buildSTLRegression(field, trainRows);
+
+  const actualByKey = {};
+  testRows.forEach(r => {
+    const k = r.tahun + '_' + r.bulan;
+    (actualByKey[k] = actualByKey[k] || []).push(r[field]);
+  });
+  const errors = [];
+  Object.keys(actualByKey).forEach(k => {
+    const [thn, bln] = k.split('_').map(Number);
+    const actual = mean(actualByKey[k]);
+    const pred = stlProject(reg, bln, thn);
+    if (actual > 0) errors.push(Math.abs(actual - pred) / actual);
+  });
+  return errors.length ? mean(errors) * 100 : null; // MAPE (%)
+}
+
+let VALIDATION_SKILL = null; // { WPD, Hs, Te } dalam MAPE %, dihitung sekali setelah MASTER dimuat
+function runValidationSkillOnce() {
+  if (VALIDATION_SKILL || !MASTER.length) return;
+  VALIDATION_SKILL = {
+    WPD: computeOutOfSampleSkill('WPD'),
+    Hs: computeOutOfSampleSkill('Hs'),
+    Te: computeOutOfSampleSkill('Te')
+  };
+  const note = document.getElementById('validationSkillNote');
+  if (note && VALIDATION_SKILL.WPD != null) {
+    note.innerHTML = `📊 Validasi out-of-sample (model dilatih hanya pada 2015–2022, diuji terhadap data asli 2023–2024 yang disisihkan): `
+      + `rata-rata error nasional WPD ≈ ${VALIDATION_SKILL.WPD.toFixed(1)}%, Hs ≈ ${VALIDATION_SKILL.Hs.toFixed(1)}%, Te ≈ ${VALIDATION_SKILL.Te.toFixed(1)}% `
+      + `untuk horizon 1–2 tahun. Error pada proyeksi 2025–2029 diperkirakan lebih besar karena jarak ekstrapolasinya lebih jauh (lihat pita ketidakpastian pada tiap grafik).`;
+  }
+}
+
+// ── STL regression per hari dalam bulan (untuk proyeksi harian) ──
+function buildDailySTLRegression(field, bulanNum, sourceRows) {
+  const rows = sourceRows.filter(r => r.bulan === bulanNum);
+  // 1. Rata-rata per hari lintas semua tahun = pola musiman harian
+  const seasonalByHari = {};
+  rows.forEach(r => {
+    (seasonalByHari[r.hari] = seasonalByHari[r.hari] || []).push(r[field]);
+  });
+  const dailySeasonal = {};
+  Object.keys(seasonalByHari).forEach(h => { dailySeasonal[h] = mean(seasonalByHari[h]); });
+  const overallDailyMean = mean(Object.values(dailySeasonal));
+  // 2. Per tahun: rata-rata residual dari pola harian, fit tren
+  const byTahun = {};
+  rows.forEach(r => {
+    const seasonal = dailySeasonal[r.hari] ?? overallDailyMean;
+    (byTahun[r.tahun] = byTahun[r.tahun] || []).push(r[field] - seasonal);
+  });
+  const baseline = 2015;
+  const pts = Object.entries(byTahun).map(([t, vals]) => ({ x: Number(t)-baseline, y: mean(vals) }));
+  let a = 0, c = 0, n = pts.length, xbar = 0, sxx = 1, sigma = 0;
+  if (pts.length >= 2) {
+    const sx=pts.reduce((s,p)=>s+p.x,0), sy=pts.reduce((s,p)=>s+p.y,0);
+    const sxy=pts.reduce((s,p)=>s+p.x*p.y,0), sx2=pts.reduce((s,p)=>s+p.x*p.x,0);
+    const d=n*sx2-sx*sx;
+    a = d ? (n*sxy-sx*sy)/d : 0;
+    c = (sy-a*sx)/n;
+    xbar = sx/n;
+    sxx = pts.reduce((s,p)=>s+(p.x-xbar)*(p.x-xbar),0) || 1;
+    const resid = pts.map(p => p.y - (a*p.x+c));
+    sigma = n > 2 ? Math.sqrt(resid.reduce((s,r)=>s+r*r,0)/(n-2)) : Math.sqrt(mean(resid.map(r=>r*r)));
+  }
+  return { dailySeasonal, a, c, baseline, n, xbar, sxx, sigma };
+}
+// Interval prediksi (~95%) untuk satu hari, melebar makin jauh dari pusat data historis
+function dailyPredictionBand(reg, hari, projYear) {
+  const x = projYear - reg.baseline;
+  const yhat = Math.max(0, (reg.dailySeasonal[hari] ?? 0) + reg.a*x + reg.c);
+  const se = predictionSE(reg, x);
+  const half = T_CRIT * se;
+  return { y: yhat, lower: Math.max(0, yhat - half), upper: yhat + half };
+}
+
+function renderHsTeTrendProjection(rows) {
+  const { mode, bulan, musim, tahun } = getFilterState();
+  const projYear = projectionYearNumber(tahun);
+  const subtitlePrefix = selectedPoint
+    ? `titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}°`
+    : 'seluruh perairan';
+
+  // Source data untuk regresi: MASTER hanya beresolusi bulanan (tidak ada kolom 'hari'),
+  // jadi untuk proyeksi harian/mingguan nasional harus pakai HARIAN (wpd_harian.csv,
+  // sudah granularitas harian secara nasional). Untuk titik terpilih, pakai data harian
+  // per titik (selectedPointDaily) yang juga sudah granularitas harian.
+  const srcRows = selectedPoint && selectedPointDaily
+    ? selectedPointDaily
+    : HARIAN;
+
+  let labels = [], hsVals = [], teVals = [];
+  let hsLower = [], hsUpper = [], teLower = [], teUpper = [];
+  let subtitleTxt;
+
+  if (mode === 'bulan') {
+    // Mode bulan → tampilkan tren harian proyeksi dalam bulan itu
+    const bulanNum = Number(bulan);
+    const hsReg = buildDailySTLRegression('Hs', bulanNum, srcRows);
+    const teReg = buildDailySTLRegression('Te', bulanNum, srcRows);
+    const hariList = Object.keys(hsReg.dailySeasonal).map(Number).sort((a,b)=>a-b);
+    hariList.forEach(h => {
+      const hsB = dailyPredictionBand(hsReg, h, projYear);
+      const teB = dailyPredictionBand(teReg, h, projYear);
+      labels.push(h);
+      hsVals.push(+hsB.y.toFixed(3)); hsLower.push(+hsB.lower.toFixed(3)); hsUpper.push(+hsB.upper.toFixed(3));
+      teVals.push(+teB.y.toFixed(3)); teLower.push(+teB.lower.toFixed(3)); teUpper.push(+teB.upper.toFixed(3));
+    });
+    subtitleTxt = `🔮 Proyeksi harian · ${BULAN_LABEL[bulanNum-1]} ${projYear} · ${subtitlePrefix} (STL · pita = interval ~95%)`;
+    document.querySelector('#chartHs').closest('.panel').querySelector('.panel-title').textContent = `🔮 Proyeksi Harian Hs · ${BULAN_LABEL[bulanNum-1]} ${projYear}`;
+    document.querySelector('#chartTe').closest('.panel').querySelector('.panel-title').textContent = `🔮 Proyeksi Harian Te · ${BULAN_LABEL[bulanNum-1]} ${projYear}`;
+  } else if (musim !== 'all') {
+    // Mode musim → tren harian lintas bulan-bulan musim
+    const bulanMusim = MUSIM_BULAN[musim];
+    bulanMusim.forEach(b => {
+      const hsReg = buildDailySTLRegression('Hs', b, srcRows);
+      const teReg = buildDailySTLRegression('Te', b, srcRows);
+      const hariList = Object.keys(hsReg.dailySeasonal).map(Number).sort((a,b)=>a-b);
+      hariList.forEach(h => {
+        const hsB = dailyPredictionBand(hsReg, h, projYear);
+        const teB = dailyPredictionBand(teReg, h, projYear);
+        labels.push(`${BULAN_LABEL[b-1]} ${h}`);
+        hsVals.push(+hsB.y.toFixed(3)); hsLower.push(+hsB.lower.toFixed(3)); hsUpper.push(+hsB.upper.toFixed(3));
+        teVals.push(+teB.y.toFixed(3)); teLower.push(+teB.lower.toFixed(3)); teUpper.push(+teB.upper.toFixed(3));
+      });
+    });
+    subtitleTxt = `🔮 Proyeksi harian · ${musim} ${projYear} · ${subtitlePrefix} (pita = interval ~95%)`;
+    document.querySelector('#chartHs').closest('.panel').querySelector('.panel-title').textContent = `🔮 Proyeksi Harian Hs · ${musim} ${projYear}`;
+    document.querySelector('#chartTe').closest('.panel').querySelector('.panel-title').textContent = `🔮 Proyeksi Harian Te · ${musim} ${projYear}`;
+  } else {
+    // Mode tahunan → tren mingguan proyeksi
+    const urutanDJF = [12,1,2,3,4,5,6,7,8,9,10,11];
+    urutanDJF.forEach(b => {
+      const hsReg = buildDailySTLRegression('Hs', b, srcRows);
+      const teReg = buildDailySTLRegression('Te', b, srcRows);
+      [1,2,3,4].forEach(m => {
+        const hariInMinggu = Object.keys(hsReg.dailySeasonal).map(Number).filter(h =>
+          m===1?h<=7 : m===2?(h>=8&&h<=14) : m===3?(h>=15&&h<=21) : h>=22
+        );
+        if (!hariInMinggu.length) return;
+        const hsBands = hariInMinggu.map(h => dailyPredictionBand(hsReg, h, projYear));
+        const teBands = hariInMinggu.map(h => dailyPredictionBand(teReg, h, projYear));
+        labels.push(`${BULAN_LABEL[b-1]} M${m}`);
+        hsVals.push(+mean(hsBands.map(d=>d.y)).toFixed(3));
+        hsLower.push(+mean(hsBands.map(d=>d.lower)).toFixed(3));
+        hsUpper.push(+mean(hsBands.map(d=>d.upper)).toFixed(3));
+        teVals.push(+mean(teBands.map(d=>d.y)).toFixed(3));
+        teLower.push(+mean(teBands.map(d=>d.lower)).toFixed(3));
+        teUpper.push(+mean(teBands.map(d=>d.upper)).toFixed(3));
+      });
+    });
+    subtitleTxt = `🔮 Proyeksi mingguan (DJF) · ${projYear} · ${subtitlePrefix} (pita = interval ~95%)`;
+    document.querySelector('#chartHs').closest('.panel').querySelector('.panel-title').textContent = `🔮 Proyeksi Mingguan Hs · ${projYear}`;
+    document.querySelector('#chartTe').closest('.panel').querySelector('.panel-title').textContent = `🔮 Proyeksi Mingguan Te · ${projYear}`;
+  }
+
+  document.querySelector('#chartHs').closest('.panel').querySelector('.panel-subtitle').textContent = subtitleTxt;
+  document.querySelector('#chartTe').closest('.panel').querySelector('.panel-subtitle').textContent = subtitleTxt;
+
+  if (charts.hs) charts.hs.destroy();
+  charts.hs = new Chart(document.getElementById('chartHs').getContext('2d'), {
+    type:'line', data:{ labels, datasets:[
+      { label:'Batas bawah', data:hsLower, borderColor:'transparent', backgroundColor:'rgba(243,156,18,0.10)',
+        pointRadius:0, fill:false, tension:0.35, order:3 },
+      { label:'Batas atas', data:hsUpper, borderColor:'transparent', backgroundColor:'rgba(243,156,18,0.10)',
+        pointRadius:0, fill:'-1', tension:0.35, order:2 },
+      { label:`Hs proyeksi (m)`, data:hsVals, borderColor:'#F39C12',
+        backgroundColor:'rgba(243,156,18,0.1)', borderWidth:2, pointRadius: labels.length > 30 ? 1 : 3,
+        fill:false, tension:0.35, borderDash:[6,3], order:1 }
+    ]},
+    options: chartLineOpts('m')
+  });
+  if (charts.te) charts.te.destroy();
+  charts.te = new Chart(document.getElementById('chartTe').getContext('2d'), {
+    type:'line', data:{ labels, datasets:[
+      { label:'Batas bawah', data:teLower, borderColor:'transparent', backgroundColor:'rgba(155,89,182,0.10)',
+        pointRadius:0, fill:false, tension:0.35, order:3 },
+      { label:'Batas atas', data:teUpper, borderColor:'transparent', backgroundColor:'rgba(155,89,182,0.10)',
+        pointRadius:0, fill:'-1', tension:0.35, order:2 },
+      { label:`Te proyeksi (s)`, data:teVals, borderColor:'#9B59B6',
+        backgroundColor:'rgba(155,89,182,0.1)', borderWidth:2, pointRadius: labels.length > 30 ? 1 : 3,
+        fill:false, tension:0.35, borderDash:[6,3], order:1 }
+    ]},
+    options: chartLineOpts('s')
+  });
+}
+
+
+function renderHsTeTrend(rows) {
+
+  const { mode, bulan, tahun, musim } = getFilterState();
+
+  // ── MODE PROYEKSI: tidak ada granularitas harian, tampilkan rata-rata bulanan dari fit tren ──
+  if (isProjectionYear(tahun)) {
+    renderHsTeTrendProjection(rows);
+    return;
+  }
+
+  // ==========================
+  // MODE BULAN → TREN HARIAN
+  // ==========================
+  if (mode === 'bulan') {
+
+    const bulanNum = Number(bulan);
+
+    let labels = [];
+    let hsVals = [];
+    let teVals = [];
+
+    let harianRows = HARIAN.filter(r => r.bulan === bulanNum);
+
+    if (tahun !== 'all') {
+
+      harianRows = harianRows
+        .filter(r => r.tahun === Number(tahun))
+        .sort((a,b) => a.hari - b.hari);
+
+      labels = harianRows.map(r => r.hari);
+      hsVals = harianRows.map(r => r.Hs);
+      teVals = harianRows.map(r => r.Te);
+
+    } else {
+
+      // ===================================
+      // RATA-RATA HARIAN LINTAS SEMUA TAHUN
+      // ===================================
+
+      const byHari = {};
+
+      harianRows.forEach(r => {
+
+        if (!byHari[r.hari]) {
+          byHari[r.hari] = {
+            hs: [],
+            te: []
+          };
+        }
+
+        byHari[r.hari].hs.push(r.Hs);
+        byHari[r.hari].te.push(r.Te);
+
+      });
+
+      Object.keys(byHari)
+        .map(Number)
+        .sort((a,b)=>a-b)
+        .forEach(hari => {
+
+          labels.push(hari);
+
+          hsVals.push(
+            mean(byHari[hari].hs)
+          );
+
+          teVals.push(
+            mean(byHari[hari].te)
+          );
+
+        });
+
+    }
+
+    const pointNote = selectedPoint ? ' [nasional]' : '';
+    const subtitleTxt = tahun === 'all'
+      ? `Rata-rata harian nasional lintas tahun (2015–2024) · ${BULAN_LABEL[bulanNum-1]}${pointNote}`
+      : `Rata-rata harian nasional · ${BULAN_LABEL[bulanNum-1]} ${tahun}${pointNote}`;
+
+    document.querySelector('#chartHs')
+      .closest('.panel')
+      .querySelector('.panel-subtitle')
+      .textContent = subtitleTxt;
+
+    document.querySelector('#chartTe')
+      .closest('.panel')
+      .querySelector('.panel-subtitle')
+      .textContent = subtitleTxt;
+
+    document.querySelector('#chartHs')
+      .closest('.panel')
+      .querySelector('.panel-title')
+      .textContent = '📈 Tren Harian Hs';
+
+    document.querySelector('#chartTe')
+      .closest('.panel')
+      .querySelector('.panel-title')
+      .textContent = '📈 Tren Harian Te';
+
+    if (charts.hs) charts.hs.destroy();
+
+    charts.hs = new Chart(
+      document.getElementById('chartHs').getContext('2d'),
+      {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Hs (m)',
+            data: hsVals,
+            borderColor: '#9B59B6',
+            backgroundColor: 'rgba(155,89,182,0.08)',
+            borderWidth: 2.5,
+            pointRadius: 2,
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: chartLineOpts('m')
+      }
+    );
+
+    if (charts.te) charts.te.destroy();
+
+    charts.te = new Chart(
+      document.getElementById('chartTe').getContext('2d'),
+      {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Te (s)',
+            data: teVals,
+            borderColor: '#00B894',
+            backgroundColor: 'rgba(0,184,148,0.08)',
+            borderWidth: 2.5,
+            pointRadius: 2,
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: chartLineOpts('s')
+      }
+    );
+
+    return;
+  }
+
+  // ==========================
+  // MODE MUSIM (ASLI)
+  // ==========================
+
+  document.querySelector('#chartHs')
+    .closest('.panel')
+    .querySelector('.panel-title')
+    .textContent = '📈 Tren Tinggi Gelombang Signifikan (Hs)';
+
+  document.querySelector('#chartTe')
+    .closest('.panel')
+    .querySelector('.panel-title')
+    .textContent = '📈 Tren Periode Gelombang (Te)';
+
+  // ── MODE MUSIM: tren harian (~90 hari, urutan DJF) ──
+  if (musim !== 'all') {
+    const bulanMusim = MUSIM_BULAN[musim]; // e.g. [12,1,2]
+    // Filter HARIAN hanya bulan-bulan musim ini
+    let harianMusim = HARIAN.filter(r => bulanMusim.includes(r.bulan));
+    if (tahun !== 'all') harianMusim = harianMusim.filter(r => r.tahun === Number(tahun));
+
+    // Buat key unik: bulan*100+hari supaya bisa diurutkan DJF
+    // Urutkan: 12xx dulu, lalu 01xx, 02xx
+    const urutBulan = bulanMusim; // sudah urutan DJF dari MUSIM_BULAN
+    const byKey = {};
+    harianMusim.forEach(r => {
+      const key = r.bulan * 100 + r.hari;
+      if (!byKey[key]) byKey[key] = { bulan: r.bulan, hari: r.hari, hs: [], te: [] };
+      byKey[key].hs.push(r.Hs);
+      byKey[key].te.push(r.Te);
+    });
+
+    // Urutkan sesuai urutan musim DJF
+    const sorted = [];
+    urutBulan.forEach(b => {
+      Object.values(byKey)
+        .filter(v => v.bulan === b)
+        .sort((a,b) => a.hari - b.hari)
+        .forEach(v => sorted.push(v));
+    });
+
+    const labels = sorted.map(v => `${BULAN_LABEL[v.bulan-1]} ${v.hari}`);
+    const hsVals = sorted.map(v => mean(v.hs));
+    const teVals = sorted.map(v => mean(v.te));
+
+    const pointNote = selectedPoint ? ' [nasional]' : '';
+    const subtitleTxt = tahun === 'all'
+      ? `Tren harian · ${musim} (rata-rata lintas tahun 2015–2024)${pointNote}`
+      : `Tren harian · ${musim} ${tahun}${pointNote}`;
+
+    document.querySelector('#chartHs').closest('.panel').querySelector('.panel-title').textContent = '📈 Tren Harian Hs';
+    document.querySelector('#chartTe').closest('.panel').querySelector('.panel-title').textContent = '📈 Tren Harian Te';
+    document.querySelector('#chartHs').closest('.panel').querySelector('.panel-subtitle').textContent = subtitleTxt;
+    document.querySelector('#chartTe').closest('.panel').querySelector('.panel-subtitle').textContent = subtitleTxt;
+
+    if (charts.hs) charts.hs.destroy();
+    charts.hs = new Chart(document.getElementById('chartHs').getContext('2d'), {
+      type: 'line',
+      data: { labels, datasets: [{ label:'Hs (m)', data: hsVals,
+        borderColor:'#9B59B6', backgroundColor:'rgba(155,89,182,0.08)',
+        borderWidth:2, pointRadius:2, pointHoverRadius:4, fill:true, tension:0.35 }] },
+      options: chartLineOpts('m')
+    });
+
+    if (charts.te) charts.te.destroy();
+    charts.te = new Chart(document.getElementById('chartTe').getContext('2d'), {
+      type: 'line',
+      data: { labels, datasets: [{ label:'Te (s)', data: teVals,
+        borderColor:'#00B894', backgroundColor:'rgba(0,184,148,0.08)',
+        borderWidth:2, pointRadius:2, pointHoverRadius:4, fill:true, tension:0.35 }] },
+      options: chartLineOpts('s')
+    });
+    return;
+  }
+
+  // ── MODE TAHUNAN: tren mingguan (~52 titik, urutan DJF) ──
+  const urutanDJF = [12,1,2,3,4,5,6,7,8,9,10,11];
+  let harianTahunan = [...HARIAN];
+  if (tahun !== 'all') harianTahunan = harianTahunan.filter(r => r.tahun === Number(tahun));
+
+  // Agregasi per bulan+minggu (minggu dalam bulan: hari 1-7=1, 8-14=2, 15-21=3, 22+=4)
+  const byMinggu = {};
+  harianTahunan.forEach(r => {
+    const minggu = r.hari <= 7 ? 1 : r.hari <= 14 ? 2 : r.hari <= 21 ? 3 : 4;
+    const key = `${r.bulan}_${minggu}`;
+    if (!byMinggu[key]) byMinggu[key] = { bulan: r.bulan, minggu, hs: [], te: [] };
+    byMinggu[key].hs.push(r.Hs);
+    byMinggu[key].te.push(r.Te);
+  });
+
+  const labelsThn = [], hsValsThn = [], teValsThn = [];
+  urutanDJF.forEach(b => {
+    [1,2,3,4].forEach(m => {
+      const key = `${b}_${m}`;
+      if (byMinggu[key]) {
+        labelsThn.push(`${BULAN_LABEL[b-1]} M${m}`);
+        hsValsThn.push(mean(byMinggu[key].hs));
+        teValsThn.push(mean(byMinggu[key].te));
+      }
+    });
+  });
+
+  const pointNote2 = selectedPoint ? ' [nasional]' : '';
+  const subtitleThn = tahun === 'all'
+    ? `Tren mingguan · seluruh tahun (rata-rata lintas 2015–2024, urutan DJF)${pointNote2}`
+    : `Tren mingguan · ${tahun} (urutan DJF)${pointNote2}`;
+
+  document.querySelector('#chartHs').closest('.panel').querySelector('.panel-title').textContent = '📈 Tren Mingguan Hs';
+  document.querySelector('#chartTe').closest('.panel').querySelector('.panel-title').textContent = '📈 Tren Mingguan Te';
+  document.querySelector('#chartHs').closest('.panel').querySelector('.panel-subtitle').textContent = subtitleThn;
+  document.querySelector('#chartTe').closest('.panel').querySelector('.panel-subtitle').textContent = subtitleThn;
+
+  if (charts.hs) charts.hs.destroy();
+  charts.hs = new Chart(document.getElementById('chartHs').getContext('2d'), {
+    type: 'line',
+    data: { labels: labelsThn, datasets: [{ label:'Hs (m)', data: hsValsThn,
+      borderColor:'#9B59B6', backgroundColor:'rgba(155,89,182,0.08)',
+      borderWidth:2.5, pointRadius:3, fill:true, tension:0.35 }] },
+    options: chartLineOpts('m')
+  });
+
+  if (charts.te) charts.te.destroy();
+  charts.te = new Chart(document.getElementById('chartTe').getContext('2d'), {
+    type: 'line',
+    data: { labels: labelsThn, datasets: [{ label:'Te (s)', data: teValsThn,
+      borderColor:'#00B894', backgroundColor:'rgba(0,184,148,0.08)',
+      borderWidth:2.5, pointRadius:3, fill:true, tension:0.35 }] },
+    options: chartLineOpts('s')
+  });
+}
+
+function renderDistribusi(coordData) {
+  const kategoriCount = { 'Sangat Tinggi':0, 'Tinggi':0, 'Sedang':0, 'Rendah':0 };
+  coordData.forEach(pt => kategoriCount[kategoriWPD(pt.WPD)]++);
+  const total = coordData.length || 1;
+  const labels = Object.keys(kategoriCount);
+  const values = labels.map(k => (kategoriCount[k]/total*100).toFixed(1));
+  const colors = ['#E74C3C','#F39C12','#00D4FF','#00B894'];
+
+  if (charts.distribusi) charts.distribusi.destroy();
+  charts.distribusi = new Chart(document.getElementById('chartDistribusi').getContext('2d'), {
+    type: 'doughnut',
+    data: { labels: labels.map((l,i)=>`${l} (${values[i]}%)`), datasets:[{ data: values, backgroundColor: colors, borderColor:'#0F1E38', borderWidth:2 }] },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{ position:'bottom', labels:{ color:'#7A9AB8', font:{size:11}, padding:12 } },
+                 tooltip:{backgroundColor:'#16294A',titleColor:'#E8F4FD',bodyColor:'#7A9AB8'} }
+    }
+  });
+}
+
+function lookupWindrose(tahun, bulanList) {
+  let rows = WINDROSE;
+  if (tahun !== 'all') rows = rows.filter(r => r.tahun === Number(tahun));
+  rows = rows.filter(r => bulanList.includes(r.bulan));
+  if (!rows.length) return ARAH.map(() => 0);
+  return ARAH.map(a => mean(rows.map(r => r['freq_'+a])));
+}
+
+function pointFilteredRows(rows) {
+  if (!selectedPoint) return rows;
+  return rows.filter(r =>
+    Math.abs(r.latitude - selectedPoint.latitude) < 0.001 &&
+    Math.abs(r.longitude - selectedPoint.longitude) < 0.001
+  );
+}
+
+function selectedDailyFiltered() {
+  // Filter selectedPointDaily sesuai mode waktu aktif (mode/bulan/musim/tahun)
+  if (!selectedPointDaily) return [];
+  const { mode, bulan, musim, tahun } = getFilterState();
+  let rows = selectedPointDaily;
+  if (tahun !== 'all') rows = rows.filter(r => r.tahun === Number(tahun));
+  if (mode === 'bulan') rows = rows.filter(r => r.bulan === Number(bulan));
+  else if (musim !== 'all') rows = rows.filter(r => MUSIM_BULAN[musim].includes(r.bulan));
+  return rows;
+}
+
+function refreshChartsForSelection() {
+  const { tahun } = getFilterState();
+  const isProjYear = isProjectionYear(tahun);
+
+  if (selectedPoint && selectedPointDaily && !isProjYear) {
+    // ── Mode titik terpilih (historis): pakai data harian granular ──
+    renderHsTeTrendPoint();
+    renderBulananPoint();
+    renderWindrose();
+    renderHarianPoint();
+    renderMusonPoint();
+    renderTahunanPoint();
+    return;
+  }
+
+  if (selectedPoint && selectedPointDaily && isProjYear) {
+    // ── Mode titik terpilih + tahun proyeksi: proyeksikan dari data harian titik ──
+    renderHsTeTrendProjection();
+    renderBulananPointProjection();
+    renderWindroseHistorical(); // proyeksi arah via regresi sin/cos (fallback ke historis jika data tren tidak cukup)
+    renderHarianProjection();
+    renderMusonPointProjection();
+    renderTahunanPoint(); // tren 2015-2024 tetap historis
+    return;
+  }
+
+  // ── Mode nasional (tidak ada titik dipilih, atau data harian belum siap) ──
+  const rows = pointFilteredRows(filteredMaster());
+  renderHsTeTrend(rows);
+  renderBulanan(rows);
+  renderWindrose();
+  renderHarian();
+
+  let rowsTahunSaja;
+  if (isProjYear) {
+    rowsTahunSaja = pointFilteredRows(rows);
+  } else {
+    rowsTahunSaja = pointFilteredRows(
+      tahun === 'all' ? MASTER : MASTER.filter(r => r.tahun === Number(tahun))
+    );
+  }
+  renderMuson(rowsTahunSaja);
+  renderTahunan();
+}
+
+// ── Versi grafik untuk titik terpilih, berbasis data harian granular ──
+
+function renderHsTeTrendPoint() {
+  const { mode, musim } = getFilterState();
+  const rows = selectedDailyFiltered();
+  const subtitleBase = `Titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}°`;
+
+  document.querySelector('#chartHs').closest('.panel').querySelector('.panel-title').textContent = '📈 Tren Harian Hs';
+  document.querySelector('#chartTe').closest('.panel').querySelector('.panel-title').textContent = '📈 Tren Harian Te';
+
+  let labels, hsVals, teVals, subtitleTxt;
+
+  if (mode === 'bulan') {
+    const sorted = [...rows].sort((a,b)=> (a.tahun-b.tahun) || (a.hari-b.hari));
+    const byHari = {};
+    sorted.forEach(r => { (byHari[r.hari] = byHari[r.hari] || []).push(r); });
+    labels = Object.keys(byHari).map(Number).sort((a,b)=>a-b);
+    hsVals = labels.map(h => mean(byHari[h].map(r=>r.Hs)));
+    teVals = labels.map(h => mean(byHari[h].map(r=>r.Te)));
+    subtitleTxt = `${subtitleBase} · tren harian`;
+  } else if (musim !== 'all') {
+    const bulanMusim = MUSIM_BULAN[musim];
+    const byKey = {};
+    rows.forEach(r => {
+      const key = r.bulan*100+r.hari;
+      if (!byKey[key]) byKey[key] = { bulan:r.bulan, hari:r.hari, hs:[], te:[] };
+      byKey[key].hs.push(r.Hs); byKey[key].te.push(r.Te);
+    });
+    const sorted = [];
+    bulanMusim.forEach(b => Object.values(byKey).filter(v=>v.bulan===b).sort((a,b)=>a.hari-b.hari).forEach(v=>sorted.push(v)));
+    labels = sorted.map(v => `${BULAN_LABEL[v.bulan-1]} ${v.hari}`);
+    hsVals = sorted.map(v => mean(v.hs));
+    teVals = sorted.map(v => mean(v.te));
+    subtitleTxt = `${subtitleBase} · tren harian ${musim}`;
+  } else {
+    // tahunan: mingguan
+    const urutanDJF = [12,1,2,3,4,5,6,7,8,9,10,11];
+    const byMinggu = {};
+    rows.forEach(r => {
+      const minggu = r.hari<=7?1:r.hari<=14?2:r.hari<=21?3:4;
+      const key = `${r.bulan}_${minggu}`;
+      if (!byMinggu[key]) byMinggu[key] = { bulan:r.bulan, hs:[], te:[] };
+      byMinggu[key].hs.push(r.Hs); byMinggu[key].te.push(r.Te);
+    });
+    labels = []; hsVals = []; teVals = [];
+    urutanDJF.forEach(b => [1,2,3,4].forEach(m => {
+      const key = `${b}_${m}`;
+      if (byMinggu[key]) { labels.push(`${BULAN_LABEL[b-1]} M${m}`); hsVals.push(mean(byMinggu[key].hs)); teVals.push(mean(byMinggu[key].te)); }
+    }));
+    subtitleTxt = `${subtitleBase} · tren mingguan`;
+    document.querySelector('#chartHs').closest('.panel').querySelector('.panel-title').textContent = '📈 Tren Mingguan Hs';
+    document.querySelector('#chartTe').closest('.panel').querySelector('.panel-title').textContent = '📈 Tren Mingguan Te';
+  }
+
+  document.querySelector('#chartHs').closest('.panel').querySelector('.panel-subtitle').textContent = subtitleTxt;
+  document.querySelector('#chartTe').closest('.panel').querySelector('.panel-subtitle').textContent = subtitleTxt;
+
+  if (charts.hs) charts.hs.destroy();
+  charts.hs = new Chart(document.getElementById('chartHs').getContext('2d'), {
+    type:'line', data:{ labels, datasets:[{ label:'Hs (m)', data:hsVals, borderColor:'#9B59B6',
+      backgroundColor:'rgba(155,89,182,0.08)', borderWidth:2, pointRadius:2, pointHoverRadius:4, fill:true, tension:0.35 }]},
+    options: chartLineOpts('m')
+  });
+  if (charts.te) charts.te.destroy();
+  charts.te = new Chart(document.getElementById('chartTe').getContext('2d'), {
+    type:'line', data:{ labels, datasets:[{ label:'Te (s)', data:teVals, borderColor:'#00B894',
+      backgroundColor:'rgba(0,184,148,0.08)', borderWidth:2, pointRadius:2, pointHoverRadius:4, fill:true, tension:0.35 }]},
+    options: chartLineOpts('s')
+  });
+}
+
+function renderHarianPoint() {
+  const panel = document.getElementById('panelHarian');
+  panel.style.display = 'block';
+  const { mode, musim } = getFilterState();
+  const rows = selectedDailyFiltered();
+  const subtitleBase = `Titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}°`;
+
+  let labels, wpdVals, subtitleTxt, titleTxt;
+
+  if (mode === 'bulan') {
+    const byHari = {};
+    rows.forEach(r => { (byHari[r.hari] = byHari[r.hari] || []).push(r.WPD); });
+    labels = Object.keys(byHari).map(Number).sort((a,b)=>a-b);
+    wpdVals = labels.map(h => +mean(byHari[h]).toFixed(2));
+    subtitleTxt = `${subtitleBase} · WPD harian`;
+    titleTxt = '📅 Tren Harian WPD dalam Bulan Terpilih';
+  } else if (musim !== 'all') {
+    const bulanMusim = MUSIM_BULAN[musim];
+    const byKey = {};
+    rows.forEach(r => {
+      const key = r.bulan*100+r.hari;
+      if (!byKey[key]) byKey[key] = { bulan:r.bulan, hari:r.hari, wpd:[] };
+      byKey[key].wpd.push(r.WPD);
+    });
+    const sorted = [];
+    bulanMusim.forEach(b => Object.values(byKey).filter(v=>v.bulan===b).sort((a,b)=>a.hari-b.hari).forEach(v=>sorted.push(v)));
+    labels = sorted.map(v => `${BULAN_LABEL[v.bulan-1]} ${v.hari}`);
+    wpdVals = sorted.map(v => +mean(v.wpd).toFixed(2));
+    subtitleTxt = `${subtitleBase} · WPD harian ${musim}`;
+    titleTxt = '📅 Tren Harian WPD dalam Musim Terpilih';
+  } else {
+    const urutanDJF = [12,1,2,3,4,5,6,7,8,9,10,11];
+    const byMinggu = {};
+    rows.forEach(r => {
+      const minggu = r.hari<=7?1:r.hari<=14?2:r.hari<=21?3:4;
+      const key = `${r.bulan}_${minggu}`;
+      if (!byMinggu[key]) byMinggu[key] = [];
+      byMinggu[key].push(r.WPD);
+    });
+    labels = []; wpdVals = [];
+    urutanDJF.forEach(b => [1,2,3,4].forEach(m => {
+      const key = `${b}_${m}`;
+      if (byMinggu[key]) { labels.push(`${BULAN_LABEL[b-1]} M${m}`); wpdVals.push(+mean(byMinggu[key]).toFixed(2)); }
+    }));
+    subtitleTxt = `${subtitleBase} · WPD mingguan`;
+    titleTxt = '📅 Tren Mingguan WPD dalam Tahun Terpilih';
+  }
+
+  document.getElementById('harianSubtitle').textContent = subtitleTxt;
+  document.getElementById('harianTitle').textContent = titleTxt;
+
+  if (charts.harian) charts.harian.destroy();
+  charts.harian = new Chart(document.getElementById('chartHarian').getContext('2d'), {
+    type:'line', data:{ labels, datasets:[{ label:'WPD (kW/m)', data:wpdVals, borderColor:'#F39C12',
+      backgroundColor:'rgba(243,156,18,0.08)', borderWidth:2, pointRadius:2, pointHoverRadius:4, fill:true, tension:0.35 }]},
+    options: chartLineOpts('kW/m')
+  });
+}
+
+function renderBulananPoint() {
+  const { tahun } = getFilterState();
+  const projNote = document.getElementById('bulananProjNote');
+  if (projNote) projNote.style.display = 'none';
+  const title = document.getElementById('bulananTitle');
+  if (title) title.textContent = '📊 Potensi Energi Bulanan (Rata-rata)';
+
+  let rows = selectedPointDaily;
+  if (tahun !== 'all') rows = rows.filter(r => r.tahun === Number(tahun));
+  const byBulan = {};
+  rows.forEach(r => { (byBulan[r.bulan] = byBulan[r.bulan] || []).push(r.WPD); });
+  const labels = [], values = [];
+  for (let b=1; b<=12; b++) {
+    if (byBulan[b]) { labels.push(BULAN_LABEL[b-1]); values.push(mean(byBulan[b]).toFixed(2)); }
+  }
+  document.getElementById('bulananSubtitle').textContent =
+    `WPD per bulan · titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}°`;
+  if (charts.bulanan) charts.bulanan.destroy();
+  charts.bulanan = new Chart(document.getElementById('chartBulanan').getContext('2d'), {
+    type: 'bar',
+    data: { labels, datasets:[{ label:'WPD (kW/m)', data: values, backgroundColor:'rgba(0,212,255,0.25)', borderColor:'#00D4FF', borderWidth:2, borderRadius:6 }] },
+    options: chartLineOpts('kW/m')
+  });
+}
+
+function renderMusonPoint() {
+  const { tahun } = getFilterState();
+  let rows = selectedPointDaily;
+  if (tahun !== 'all') rows = rows.filter(r => r.tahun === Number(tahun));
+  const musimList = Object.keys(MUSIM_BULAN);
+  const colors = ['#00D4FF','#00B894','#F39C12','#E74C3C'];
+  const values = musimList.map(m => {
+    const subset = rows.filter(r => MUSIM_BULAN[m].includes(r.bulan));
+    return subset.length ? mean(subset.map(r=>r.WPD)).toFixed(2) : 0;
+  });
+  document.getElementById('musonSubtitle').textContent =
+    `Perbandingan WPD antar musim · titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}°`;
+  if (charts.muson) charts.muson.destroy();
+  charts.muson = new Chart(document.getElementById('chartMuson').getContext('2d'), {
+    type: 'bar',
+    data: { labels: musimList, datasets:[{ label:'WPD (kW/m)', data: values, backgroundColor: colors.map(c=>c+'40'), borderColor: colors, borderWidth:2, borderRadius:6 }] },
+    options: chartLineOpts('kW/m')
+  });
+}
+
+// ─── PROJECTION FUNCTIONS FOR SELECTED POINT ───────────────────────────────
+// Helper: fit linear regression from daily data at selected point, per month
+
+function fitLinearFromDaily(field) {
+  // Returns { bulan: { a, c, sigma } } from selectedPointDaily
+  const byBulan = {};
+  selectedPointDaily.forEach(r => {
+    if (!byBulan[r.bulan]) byBulan[r.bulan] = {};
+    if (!byBulan[r.bulan][r.tahun]) byBulan[r.bulan][r.tahun] = [];
+    byBulan[r.bulan][r.tahun].push(r[field]);
+  });
+  const baseline = 2015;
+  const result = {};
+  for (let b = 1; b <= 12; b++) {
+    if (!byBulan[b]) continue;
+    const points = Object.entries(byBulan[b]).map(([t, vals]) => ({ x: Number(t) - baseline, y: mean(vals) }));
+    if (points.length < 2) continue;
+    const n = points.length;
+    const sumX = points.reduce((s,p)=>s+p.x,0), sumY = points.reduce((s,p)=>s+p.y,0);
+    const sumXY = points.reduce((s,p)=>s+p.x*p.y,0), sumX2 = points.reduce((s,p)=>s+p.x*p.x,0);
+    const denom = n*sumX2 - sumX*sumX;
+    const a = denom !== 0 ? (n*sumXY - sumX*sumY)/denom : 0;
+    const c = (sumY - a*sumX)/n;
+    const resid = points.map(p => p.y - (a*p.x + c));
+    const sigma = Math.sqrt(mean(resid.map(r=>r*r)));
+    result[b] = { a, c, sigma };
+  }
+  return result;
+}
+
+function projectValueForPoint(field, bulan, projYear) {
+  const reg = fitLinearFromDaily(field);
+  if (!reg[bulan]) return null;
+  const x = projYear - 2015;
+  return Math.max(0, reg[bulan].a * x + reg[bulan].c);
+}
+
+function renderBulananPointProjection() {
+  const { tahun } = getFilterState();
+  const projYear = projectionYearNumber(tahun);
+  const projNote = document.getElementById('bulananProjNote');
+  if (projNote) projNote.style.display = 'block';
+  const title = document.getElementById('bulananTitle');
+  if (title) title.textContent = `🔮 Potensi Energi Bulanan (Proyeksi ${projYear})`;
+
+  const wpdReg = fitLinearFromDaily('WPD');
+  const x = projYear - 2015;
+  const labels = [], values = [];
+  for (let b = 1; b <= 12; b++) {
+    if (wpdReg[b]) {
+      labels.push(BULAN_LABEL[b-1]);
+      values.push(+Math.max(0, wpdReg[b].a * x + wpdReg[b].c).toFixed(2));
+    }
+  }
+  document.getElementById('bulananSubtitle').textContent =
+    `WPD proyeksi per bulan · titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}° · ${projYear}`;
+  if (charts.bulanan) charts.bulanan.destroy();
+  charts.bulanan = new Chart(document.getElementById('chartBulanan').getContext('2d'), {
+    type: 'bar',
+    data: { labels, datasets:[{ label:'WPD proyeksi (kW/m)', data: values,
+      backgroundColor:'rgba(243,156,18,0.28)', borderColor:'#F39C12', borderWidth:2, borderRadius:6 }] },
+    options: chartLineOpts('kW/m')
+  });
+}
+
+function renderMusonPointProjection() {
+  const { tahun } = getFilterState();
+  const projYear = projectionYearNumber(tahun);
+  const wpdReg = fitLinearFromDaily('WPD');
+  const x = projYear - 2015;
+  const musimList = Object.keys(MUSIM_BULAN);
+  const colors = ['#00D4FF','#00B894','#F39C12','#E74C3C'];
+  const values = musimList.map(m => {
+    const bulanList = MUSIM_BULAN[m];
+    const vals = bulanList.map(b => wpdReg[b] ? Math.max(0, wpdReg[b].a * x + wpdReg[b].c) : null).filter(v=>v!==null);
+    return vals.length ? +mean(vals).toFixed(2) : 0;
+  });
+  document.getElementById('musonSubtitle').textContent =
+    `Variabilitas musiman proyeksi · titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}° · ${projYear}`;
+  if (charts.muson) charts.muson.destroy();
+  charts.muson = new Chart(document.getElementById('chartMuson').getContext('2d'), {
+    type: 'bar',
+    data: { labels: musimList, datasets:[{ label:'WPD proyeksi (kW/m)', data: values,
+      backgroundColor: colors.map(c=>c+'40'), borderColor: colors.map(c=>c+'cc'), borderWidth:2, borderRadius:6,
+      borderDash: [4,3] }] },
+    options: chartLineOpts('kW/m')
+  });
+}
+
+function renderWindroseHistorical() {
+  const { tahun, mode, musim, bulan } = getFilterState();
+  const projYear = projectionYearNumber(tahun);
+  let bulanList;
+  if (mode === 'bulan') bulanList = [Number(bulan)];
+  else if (musim !== 'all') bulanList = MUSIM_BULAN[musim];
+  else bulanList = [1,2,3,4,5,6,7,8,9,10,11,12];
+
+  let freqData, subtitleTxt;
+  let isDirProjected = false;
+
+  if (selectedPoint && selectedPointDaily) {
+    // Pakai data harian historis titik (semua tahun 2015-2024) untuk bulan/musim yang sama
+    const rows = selectedPointDaily.filter(r => bulanList.includes(r.bulan));
+    const bins = ARAH.map(() => 0);
+    rows.forEach(r => {
+      const idx = Math.round((r.Dir % 360) / 45) % 8;
+      bins[idx]++;
+    });
+    const total = rows.length || 1;
+    freqData = bins.map(b => (b/total*100));
+
+    const proj = projectCombinedDirection(bulanList, projYear, true);
+    if (proj) {
+      freqData = rotateWindroseBins(freqData, proj.deg);
+      isDirProjected = true;
+      const spreadTxt = proj.spread != null ? ` (±~${proj.spread.toFixed(0)}° ketidakpastian)` : '';
+      subtitleTxt = `🔮 Proyeksi arah ${projYear}${spreadTxt} · titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}° (regresi sin/cos, bentuk sektor dari pola historis)`;
+    } else {
+      subtitleTxt = `Pola historis 2015–2024 · titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}° (data tren arah tidak cukup untuk diproyeksikan)`;
+    }
+  } else {
+    freqData = lookupWindrose('all', bulanList);
+    const proj = projectCombinedDirection(bulanList, projYear, false);
+    if (proj) {
+      freqData = rotateWindroseBins(freqData, proj.deg);
+      isDirProjected = true;
+      const spreadTxt = proj.spread != null ? ` (±~${proj.spread.toFixed(0)}° ketidakpastian)` : '';
+      subtitleTxt = `🔮 Proyeksi arah ${projYear} untuk ${musim !== 'all' ? musim : 'semua musim'}${spreadTxt} (regresi sin/cos, bentuk sektor dari pola historis)`;
+    } else {
+      subtitleTxt = `Pola historis 2015–2024 untuk ${musim !== 'all' ? musim : 'semua musim'} (data tren arah tidak cukup untuk diproyeksikan)`;
+    }
+  }
+
+  document.querySelector('#chartWindrose').closest('.panel').querySelector('.panel-subtitle').textContent = subtitleTxt;
+  document.querySelector('#chartWindrose').closest('.panel').querySelector('.panel-title').textContent =
+    isDirProjected ? '🌹 Wave Rose Arah Gelombang (Proyeksi)' : '🌹 Wave Rose Arah Gelombang (Historis)';
+
+  if (charts.windrose) charts.windrose.destroy();
+  charts.windrose = new Chart(document.getElementById('chartWindrose').getContext('2d'), {
+    type: 'polarArea',
+    data: {
+      labels: ARAH,
+      datasets: [{
+        data: freqData.map(v => v.toFixed(1)),
+        backgroundColor: ['#00D4FF66','#00B89466','#9B59B666','#F39C1266','#E74C3C66','#F39C1266','#9B59B666','#00B89466']
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: {
+        legend: { position:'right', labels:{ color:'#7A9AB8', font:{size:10}, boxWidth:12 } },
+        tooltip: { backgroundColor:'#16294A', titleColor:'#E8F4FD', bodyColor:'#7A9AB8',
+          callbacks: { label: (ctx) => `${ctx.label}: ${ctx.raw}%${isDirProjected ? ' (proyeksi)' : ' historis'}` } }
+      },
+      scales: { r: { ticks:{ color:'#7A9AB8', backdropColor:'transparent' }, grid:{color:'rgba(255,255,255,0.08)'}, angleLines:{color:'rgba(255,255,255,0.08)'} } }
+    }
+  });
+}
+// ─── END PROJECTION FUNCTIONS FOR SELECTED POINT ───────────────────────────
+
+function renderTahunanPoint() {
+  const { mode, musim, bulan } = getFilterState();
+  let rows = selectedPointDaily;
+  if (mode === 'bulan') rows = rows.filter(r => r.bulan === Number(bulan));
+  else if (musim !== 'all') rows = rows.filter(r => MUSIM_BULAN[musim].includes(r.bulan));
+
+  const byTahun = {};
+  rows.forEach(r => { (byTahun[r.tahun] = byTahun[r.tahun] || []).push(r.WPD); });
+  const tahunList = Object.keys(byTahun).sort();
+  const values = tahunList.map(t => mean(byTahun[t]).toFixed(2));
+
+  document.getElementById('tahunanSubtitle').textContent =
+    `Rata-rata tahunan · titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}°, mengikuti filter musim/bulan aktif`;
+
+  if (charts.tahunan) charts.tahunan.destroy();
+  charts.tahunan = new Chart(document.getElementById('chartTahunan').getContext('2d'), {
+    type: 'bar',
+    data: { labels: tahunList, datasets:[{ label:'WPD (kW/m)', data: values, backgroundColor:'rgba(0,184,148,0.25)', borderColor:'#00B894', borderWidth:2, borderRadius:6 }] },
+    options: chartLineOpts('kW/m')
+  });
+}
+
+function renderWindrose() {
+  const { tahun, mode, musim, bulan } = getFilterState();
+  let bulanList;
+  if (mode === 'bulan') bulanList = [Number(bulan)];
+  else if (musim !== 'all') bulanList = MUSIM_BULAN[musim];
+  else bulanList = [1,2,3,4,5,6,7,8,9,10,11,12];
+
+  let freqData;
+  let subtitleTxt = 'Distribusi arah datang gelombang (8 sektor)';
+
+  let isDirProjected = false;
+  if (selectedPoint && selectedPointDaily) {
+    const rows = selectedDailyFiltered();
+    const bins = ARAH.map(() => 0);
+    rows.forEach(r => {
+      const idx = Math.round((r.Dir % 360) / 45) % 8;
+      bins[idx]++;
+    });
+    const total = rows.length || 1;
+    freqData = bins.map(b => (b/total*100));
+    subtitleTxt = `Distribusi arah harian · titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}°`;
+  } else if (selectedPoint) {
+    let rows = pointFilteredRows(MASTER).filter(r => bulanList.includes(r.bulan));
+    if (tahun !== 'all') rows = rows.filter(r => r.tahun === Number(tahun));
+    const bins = ARAH.map(() => 0);
+    rows.forEach(r => {
+      const idx = Math.round((r.Dir % 360) / 45) % 8;
+      bins[idx]++;
+    });
+    const total = rows.length || 1;
+    freqData = bins.map(b => (b/total*100));
+    subtitleTxt = `Distribusi arah · titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}°`;
+  } else {
+    const lookupTahun = isProjectionYear(tahun) ? 'all' : tahun;
+    freqData = lookupWindrose(lookupTahun, bulanList);
+    if (isProjectionYear(tahun)) {
+      const projYear = projectionYearNumber(tahun);
+      const proj = projectCombinedDirection(bulanList, projYear, false);
+      if (proj) {
+        freqData = rotateWindroseBins(freqData, proj.deg);
+        isDirProjected = true;
+        const spreadTxt = proj.spread != null ? ` (±~${proj.spread.toFixed(0)}° ketidakpastian, lebar untuk horizon jauh)` : '';
+        subtitleTxt = `🔮 Proyeksi arah ${projYear} (regresi sin/cos dari tren 2015–2024)${spreadTxt} · bentuk sektor dari pola historis, hanya pusat arah yang diproyeksikan`;
+      } else {
+        subtitleTxt = 'Distribusi arah datang gelombang (8 sektor) · pola historis 2015–2024 (data tren arah tidak cukup untuk diproyeksikan)';
+      }
+    }
+  }
+
+  document.querySelector('#chartWindrose').closest('.panel').querySelector('.panel-subtitle').textContent = subtitleTxt;
+  document.querySelector('#chartWindrose').closest('.panel').querySelector('.panel-title').textContent =
+    isDirProjected ? '🌹 Wave Rose Arah Gelombang (Proyeksi)'
+    : (isProjectionYear(tahun) && !selectedPoint) ? '🌹 Wave Rose Arah Gelombang (Historis)'
+    : '🌹 Wave Rose Arah Gelombang';
+
+  if (charts.windrose) charts.windrose.destroy();
+  charts.windrose = new Chart(document.getElementById('chartWindrose').getContext('2d'), {
+    type: 'polarArea',
+    data: {
+      labels: ARAH,
+      datasets: [{
+        data: freqData.map(v => v.toFixed(1)),
+        backgroundColor: ['#00D4FF99','#00B89499','#9B59B699','#F39C1299','#E74C3C99','#F39C1299','#9B59B699','#00B89499']
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: {
+        legend: { position:'right', labels:{ color:'#7A9AB8', font:{size:10}, boxWidth:12 } },
+        tooltip: { backgroundColor:'#16294A', titleColor:'#E8F4FD', bodyColor:'#7A9AB8',
+          callbacks: { label: (ctx) => `${ctx.label}: ${ctx.raw}%${isDirProjected ? ' (proyeksi)' : ' observasi'}` } }
+      },
+      scales: { r: { ticks:{ color:'#7A9AB8', backdropColor:'transparent' }, grid:{color:'rgba(255,255,255,0.08)'}, angleLines:{color:'rgba(255,255,255,0.08)'} } }
+    }
+  });
+}
+
+function renderBulanan(rows) {
+  const { tahun } = getFilterState();
+  const isProjYear = isProjectionYear(tahun);
+  const projNote = document.getElementById('bulananProjNote');
+  if (projNote) projNote.style.display = isProjYear ? 'block' : 'none';
+
+  const title = document.getElementById('bulananTitle');
+  if (title) title.textContent = isProjYear
+    ? `🔮 Potensi Energi Bulanan (Proyeksi ${projectionYearNumber(tahun)})`
+    : '📊 Potensi Energi Bulanan (Rata-rata)';
+
+  const byBulan = {};
+  rows.forEach(r => { (byBulan[r.bulan] = byBulan[r.bulan] || []).push(r.WPD); });
+  const labels = [], values = [];
+  for (let b=1; b<=12; b++) {
+    if (byBulan[b]) { labels.push(BULAN_LABEL[b-1]); values.push(mean(byBulan[b]).toFixed(2)); }
+  }
+  const subtitle = isProjYear
+    ? `WPD proyeksi per bulan · seluruh perairan · ${projectionYearNumber(tahun)}`
+    : 'WPD per bulan, seluruh perairan';
+  document.getElementById('bulananSubtitle').textContent = subtitle;
+  if (charts.bulanan) charts.bulanan.destroy();
+  const barColor = isProjYear ? 'rgba(243,156,18,0.28)' : 'rgba(0,212,255,0.25)';
+  const borderColor = isProjYear ? '#F39C12' : '#00D4FF';
+  charts.bulanan = new Chart(document.getElementById('chartBulanan').getContext('2d'), {
+    type: 'bar',
+    data: { labels, datasets:[{ label:'WPD (kW/m)', data: values, backgroundColor: barColor, borderColor, borderWidth:2, borderRadius:6 }] },
+    options: chartLineOpts('kW/m')
+  });
+}
+
+function renderMuson(rowsForTahun) {
+  const musimList = Object.keys(MUSIM_BULAN);
+  const colors = ['#00D4FF','#00B894','#F39C12','#E74C3C'];
+  const values = musimList.map(m => {
+    const subset = rowsForTahun.filter(r => MUSIM_BULAN[m].includes(r.bulan));
+    return mean(subset.map(r => r.WPD)).toFixed(2);
+  });
+  document.getElementById('musonSubtitle').textContent = 'Perbandingan WPD antar musim, seluruh perairan';
+  if (charts.muson) charts.muson.destroy();
+  const baseOpts = chartLineOpts('kW/m');
+  charts.muson = new Chart(document.getElementById('chartMuson').getContext('2d'), {
+    type: 'bar',
+    data: { labels: musimList, datasets:[{ label:'WPD (kW/m)', data: values,
+      backgroundColor: colors.map(c=>c+'99'), borderColor: colors, borderWidth:2, borderRadius:6 }] },
+    options: baseOpts
+  });
+}
+
+function renderTahunan() {
+  const { mode, musim, bulan } = getFilterState();
+  let rows = MASTER;
+  if (mode === 'bulan') rows = rows.filter(r => r.bulan === Number(bulan));
+  else if (musim !== 'all') rows = rows.filter(r => MUSIM_BULAN[musim].includes(r.bulan));
+  rows = pointFilteredRows(rows);
+
+  const byTahun = {};
+  rows.forEach(r => { (byTahun[r.tahun] = byTahun[r.tahun] || []).push(r.WPD); });
+  const tahunList = Object.keys(byTahun).sort();
+  const values = tahunList.map(t => mean(byTahun[t]).toFixed(2));
+
+  document.getElementById('tahunanSubtitle').textContent = 'Rata-rata tahunan, seluruh perairan, mengikuti filter musim/bulan yang aktif';
+
+  if (charts.tahunan) charts.tahunan.destroy();
+  const baseOpts = chartLineOpts('kW/m');
+  charts.tahunan = new Chart(document.getElementById('chartTahunan').getContext('2d'), {
+    type: 'bar',
+    data: { labels: tahunList, datasets:[{ label:'WPD (kW/m)', data: values, backgroundColor:'rgba(0,184,148,0.25)', borderColor:'#00B894', borderWidth:2, borderRadius:6 }] },
+    options: baseOpts
+  });
+}
+
+function renderHarianProjection() {
+  const { mode, bulan, musim, tahun } = getFilterState();
+  const projYear = projectionYearNumber(tahun);
+  const subtitlePrefix = selectedPoint
+    ? `titik ${selectedPoint.latitude.toFixed(2)}°, ${selectedPoint.longitude.toFixed(2)}°`
+    : 'seluruh perairan';
+
+  // MASTER tidak punya kolom 'hari' (resolusi bulanan), pakai HARIAN untuk nasional
+  const srcRows = selectedPoint && selectedPointDaily
+    ? selectedPointDaily
+    : HARIAN;
+
+  let labels = [], wpdVals = [], lowerVals = [], upperVals = [], subtitleTxt, titleTxt;
+
+  // Helper: projeksi WPD harian dari STL decomposition + interval ketidakpastian (~95%)
+  // Band WPD diturunkan dari band Hs & Te (WPD = 0.49 * Hs^2 * Te, monoton naik di Hs & Te)
+  function projectDailyWPD(bulanNum) {
+    const hsReg = buildDailySTLRegression('Hs', bulanNum, srcRows);
+    const teReg = buildDailySTLRegression('Te', bulanNum, srcRows);
+    return Object.keys(hsReg.dailySeasonal).map(Number).sort((a,b)=>a-b).map(h => {
+      const hsB = dailyPredictionBand(hsReg, h, projYear);
+      const teB = dailyPredictionBand(teReg, h, projYear);
+      const wpd = 0.49 * hsB.y * hsB.y * teB.y;
+      const wpdLower = 0.49 * hsB.lower * hsB.lower * teB.lower;
+      const wpdUpper = 0.49 * hsB.upper * hsB.upper * teB.upper;
+      return { hari: h, wpd: +wpd.toFixed(2), wpdLower: +wpdLower.toFixed(2), wpdUpper: +wpdUpper.toFixed(2) };
+    });
+  }
+
+  if (mode === 'bulan') {
+    const bulanNum = Number(bulan);
+    const daily = projectDailyWPD(bulanNum);
+    labels = daily.map(d => d.hari);
+    wpdVals = daily.map(d => d.wpd);
+    lowerVals = daily.map(d => d.wpdLower);
+    upperVals = daily.map(d => d.wpdUpper);
+    subtitleTxt = `${subtitlePrefix} · STL proyeksi harian · pita abu-abu = interval ketidakpastian ~95%`;
+    titleTxt = `🔮 Proyeksi WPD Harian · ${BULAN_LABEL[bulanNum-1]} ${projYear}`;
+  } else if (musim !== 'all') {
+    MUSIM_BULAN[musim].forEach(b => {
+      projectDailyWPD(b).forEach(d => {
+        labels.push(`${BULAN_LABEL[b-1]} ${d.hari}`);
+        wpdVals.push(d.wpd); lowerVals.push(d.wpdLower); upperVals.push(d.wpdUpper);
+      });
+    });
+    subtitleTxt = `${subtitlePrefix} · STL proyeksi harian ${musim} · pita abu-abu = interval ketidakpastian ~95%`;
+    titleTxt = `🔮 Proyeksi WPD Harian · ${musim} ${projYear}`;
+  } else {
+    // Mode tahunan → tren mingguan
+    const urutanDJF = [12,1,2,3,4,5,6,7,8,9,10,11];
+    urutanDJF.forEach(b => {
+      const daily = projectDailyWPD(b);
+      [1,2,3,4].forEach(m => {
+        const subset = daily.filter(d =>
+          m===1?d.hari<=7 : m===2?(d.hari>=8&&d.hari<=14) : m===3?(d.hari>=15&&d.hari<=21) : d.hari>=22
+        );
+        if (!subset.length) return;
+        labels.push(`${BULAN_LABEL[b-1]} M${m}`);
+        wpdVals.push(+mean(subset.map(d=>d.wpd)).toFixed(2));
+        lowerVals.push(+mean(subset.map(d=>d.wpdLower)).toFixed(2));
+        upperVals.push(+mean(subset.map(d=>d.wpdUpper)).toFixed(2));
+      });
+    });
+    subtitleTxt = `${subtitlePrefix} · STL proyeksi mingguan · pita abu-abu = interval ketidakpastian ~95%`;
+    titleTxt = `🔮 Proyeksi WPD Mingguan · ${projYear}`;
+  }
+
+  document.getElementById('harianSubtitle').textContent = subtitleTxt;
+  document.getElementById('harianTitle').textContent = titleTxt;
+
+  if (charts.harian) charts.harian.destroy();
+  // Selalu pakai chart line (konsisten dengan Hs/Te proyeksi) — tipe 'bar' tidak mendukung
+  // fill:'-1' (area antara dua garis) untuk pita ketidakpastian, menyebabkan tampilan rusak
+  // pada mode mingguan/tahunan sebelumnya.
+  const isWeekly = mode !== 'bulan' && musim === 'all';
+  charts.harian = new Chart(document.getElementById('chartHarian').getContext('2d'), {
+    type: 'line',
+    data:{ labels, datasets:[
+      { label:'Batas bawah (~95%)', data:lowerVals, borderColor:'transparent',
+        backgroundColor:'rgba(243,156,18,0.10)', pointRadius:0, fill:false, tension:0.35, order:3 },
+      { label:'Batas atas (~95%)', data:upperVals, borderColor:'transparent',
+        backgroundColor:'rgba(243,156,18,0.10)', pointRadius:0, fill:'-1', tension:0.35, order:2 },
+      { label:'WPD proyeksi (kW/m)', data:wpdVals,
+        borderColor:'#F39C12', backgroundColor:'rgba(243,156,18,0.20)',
+        borderWidth:2, pointRadius: labels.length > 40 ? 1 : 3,
+        fill: isWeekly, tension:0.35, borderDash: isWeekly ? [] : [6,3], order:1 }
+    ]},
+    options: chartLineOpts('kW/m')
+  });
+}
+
+function renderHarian() {
+
+  const panel = document.getElementById('panelHarian');
+  const { mode, tahun, bulan, musim } = getFilterState();
+
+  panel.style.display = 'block';
+
+  if (isProjectionYear(tahun)) {
+    renderHarianProjection();
+    return;
+  }
+
+  const pointNote = selectedPoint ? ' (data nasional — granularitas per titik tidak tersedia untuk tren harian)' : '';
+
+  // ── MODE BULAN: WPD harian dalam satu bulan ──
+  if (mode === 'bulan') {
+    const bulanNum = Number(bulan);
+    let labels = [], wpdVals = [];
+    let harianRows = HARIAN.filter(r => r.bulan === bulanNum);
+
+    if (tahun !== 'all') {
+      harianRows = harianRows.filter(r => r.tahun === Number(tahun)).sort((a,b) => a.hari - b.hari);
+      labels = harianRows.map(r => r.hari);
+      wpdVals = harianRows.map(r => +(0.49 * r.Hs * r.Hs * r.Te).toFixed(2));
+    } else {
+      const byHari = {};
+      harianRows.forEach(r => {
+        if (!byHari[r.hari]) byHari[r.hari] = { hs:[], te:[] };
+        byHari[r.hari].hs.push(r.Hs);
+        byHari[r.hari].te.push(r.Te);
+      });
+      Object.keys(byHari).map(Number).sort((a,b)=>a-b).forEach(hari => {
+        const hsMean = mean(byHari[hari].hs);
+        const teMean = mean(byHari[hari].te);
+        labels.push(hari);
+        wpdVals.push(+(0.49 * hsMean * hsMean * teMean).toFixed(2));
+      });
+    }
+
+    const subtitleTxt = tahun === 'all'
+      ? `Estimasi WPD harian nasional rata-rata lintas tahun (2015–2024) · ${BULAN_LABEL[bulanNum-1]}`
+      : `Estimasi WPD harian nasional · ${BULAN_LABEL[bulanNum-1]} ${tahun}`;
+    document.getElementById('harianSubtitle').textContent = subtitleTxt;
+    document.getElementById('harianTitle').textContent = '📅 Tren Harian WPD dalam Bulan Terpilih';
+
+    if (charts.harian) charts.harian.destroy();
+    charts.harian = new Chart(document.getElementById('chartHarian').getContext('2d'), {
+      type:'line',
+      data:{ labels, datasets:[{ label:'WPD estimasi (kW/m)', data:wpdVals,
+        borderColor:'#F39C12', backgroundColor:'rgba(243,156,18,0.08)',
+        borderWidth:2.5, pointRadius:2, pointHoverRadius:4, fill:true, tension:0.35 }]},
+      options: chartLineOpts('kW/m')
+    });
+    return;
+  }
+
+  // ── MODE MUSIM: WPD harian dalam musim (~90 hari, urutan DJF) ──
+  if (musim !== 'all') {
+    const bulanMusim = MUSIM_BULAN[musim];
+    let harianMusim = HARIAN.filter(r => bulanMusim.includes(r.bulan));
+    if (tahun !== 'all') harianMusim = harianMusim.filter(r => r.tahun === Number(tahun));
+
+    const byKey = {};
+    harianMusim.forEach(r => {
+      const key = r.bulan * 100 + r.hari;
+      if (!byKey[key]) byKey[key] = { bulan:r.bulan, hari:r.hari, hs:[], te:[] };
+      byKey[key].hs.push(r.Hs);
+      byKey[key].te.push(r.Te);
+    });
+
+    const sorted = [];
+    bulanMusim.forEach(b => {
+      Object.values(byKey).filter(v => v.bulan === b).sort((a,b) => a.hari - b.hari).forEach(v => sorted.push(v));
+    });
+
+    const labels = sorted.map(v => `${BULAN_LABEL[v.bulan-1]} ${v.hari}`);
+    const wpdVals = sorted.map(v => {
+      const hs = mean(v.hs), te = mean(v.te);
+      return +(0.49 * hs * hs * te).toFixed(2);
+    });
+
+    const subtitleTxt = tahun === 'all'
+      ? `Estimasi WPD harian · ${musim} (rata-rata lintas tahun 2015–2024)`
+      : `Estimasi WPD harian · ${musim} ${tahun}`;
+    document.getElementById('harianSubtitle').textContent = subtitleTxt;
+    document.getElementById('harianTitle').textContent = '📅 Tren Harian WPD dalam Musim Terpilih';
+
+    if (charts.harian) charts.harian.destroy();
+    charts.harian = new Chart(document.getElementById('chartHarian').getContext('2d'), {
+      type:'line',
+      data:{ labels, datasets:[{ label:'WPD estimasi (kW/m)', data:wpdVals,
+        borderColor:'#F39C12', backgroundColor:'rgba(243,156,18,0.08)',
+        borderWidth:2, pointRadius:2, pointHoverRadius:4, fill:true, tension:0.35 }]},
+      options: chartLineOpts('kW/m')
+    });
+    return;
+  }
+
+  // ── MODE TAHUNAN (musim=all): WPD mingguan sepanjang tahun, urutan DJF ──
+  const urutanDJF = [12,1,2,3,4,5,6,7,8,9,10,11];
+  let harianTahunan = [...HARIAN];
+  if (tahun !== 'all') harianTahunan = harianTahunan.filter(r => r.tahun === Number(tahun));
+
+  const byMinggu = {};
+  harianTahunan.forEach(r => {
+    const minggu = r.hari <= 7 ? 1 : r.hari <= 14 ? 2 : r.hari <= 21 ? 3 : 4;
+    const key = `${r.bulan}_${minggu}`;
+    if (!byMinggu[key]) byMinggu[key] = { bulan:r.bulan, minggu, hs:[], te:[] };
+    byMinggu[key].hs.push(r.Hs);
+    byMinggu[key].te.push(r.Te);
+  });
+
+  const labels = [], wpdVals = [];
+  urutanDJF.forEach(b => {
+    [1,2,3,4].forEach(m => {
+      const key = `${b}_${m}`;
+      if (byMinggu[key]) {
+        const hs = mean(byMinggu[key].hs), te = mean(byMinggu[key].te);
+        labels.push(`${BULAN_LABEL[b-1]} M${m}`);
+        wpdVals.push(+(0.49 * hs * hs * te).toFixed(2));
+      }
+    });
+  });
+
+  const subtitleThn = tahun === 'all'
+    ? `Estimasi WPD mingguan nasional (rata-rata lintas 2015–2024, urutan DJF)`
+    : `Estimasi WPD mingguan nasional · ${tahun} (urutan DJF)`;
+  document.getElementById('harianSubtitle').textContent = subtitleThn;
+  document.getElementById('harianTitle').textContent = '📅 Tren Mingguan WPD dalam Tahun Terpilih';
+
+  if (charts.harian) charts.harian.destroy();
+  charts.harian = new Chart(document.getElementById('chartHarian').getContext('2d'), {
+    type:'line',
+    data:{ labels, datasets:[{ label:'WPD estimasi (kW/m)', data:wpdVals,
+      borderColor:'#F39C12', backgroundColor:'rgba(243,156,18,0.08)',
+      borderWidth:2.5, pointRadius:3, pointHoverRadius:5, fill:true, tension:0.35 }]},
+    options: chartLineOpts('kW/m')
+  });
+}
+
+function refreshAll() {
+  const rows = filteredMaster();
+  const coordData = aggregateByCoord(rows);
+
+  const { tahun } = getFilterState();
+  document.getElementById('projectionBanner').style.display = isProjectionYear(tahun) ? 'flex' : 'none';
+
+  renderMap(coordData);
+  renderKPI(rows, coordData);
+  renderParamCards(rows, coordData);
+  renderLeaderboard(coordData);
+
+  if (selectedPoint && selectedMarker) {
+    selectedMarker.addTo(mapInstance);
+    document.getElementById('selectedPointBanner').style.display = 'flex';
+    updateSelectedPointStats();
+  }
+
+  refreshChartsForSelection();
+  renderDistribusi(coordData);
+}
+
+function setupFilters() {
+  const tahunSet = [...new Set(MASTER.map(r => r.tahun))].sort((a,b)=>a-b);
+  const selTahun = document.getElementById('filterTahun');
+  tahunSet.forEach(t => {
+    const opt = document.createElement('option');
+    opt.value = t; opt.textContent = t;
+    selTahun.appendChild(opt);
+  });
+
+  // Tambah opsi tahun proyeksi 2025-2029
+  const sepOpt = document.createElement('option');
+  sepOpt.disabled = true;
+  sepOpt.textContent = '──────────';
+  selTahun.appendChild(sepOpt);
+  for (let ty = 2025; ty <= 2029; ty++) {
+    const opt = document.createElement('option');
+    opt.value = `proj_${ty}`;
+    opt.textContent = `${ty} (Proyeksi)`;
+    selTahun.appendChild(opt);
+  }
+
+  const selMode = document.getElementById('filterMode');
+  const groupMusim = document.getElementById('groupMusim');
+  const groupBulan = document.getElementById('groupBulan');
+  const note = document.getElementById('filterNote');
+
+  selMode.addEventListener('change', () => {
+    if (selMode.value === 'bulan') {
+      groupMusim.style.display = 'none';
+      groupBulan.style.display = 'flex';
+      note.textContent = 'Mode bulan aktif — filter musim diabaikan';
+    } else {
+      groupMusim.style.display = 'flex';
+      groupBulan.style.display = 'none';
+      note.textContent = '';
+    }
+    refreshAll();
+  });
+
+  selTahun.addEventListener('change', refreshAll);
+  document.getElementById('filterMusim').addEventListener('change', refreshAll);
+  document.getElementById('filterBulan').addEventListener('change', refreshAll);
+}
+
+function loadCSV(path) {
+  return new Promise((resolve, reject) => {
+    Papa.parse(path, {
+      download: true, header: true, dynamicTyping: true, skipEmptyLines: true,
+      complete: res => resolve(res.data),
+      error: err => reject(err)
+    });
+  });
+}
+
+async function main() {
+  initMap();
+  try {
+    const [master, windrose, harian, bathy, titikIdx, cvPre] = await Promise.all([
+      loadCSV('output/wpd_master.csv'),
+      loadCSV('output/wpd_windrose.csv'),
+      loadCSV('output/wpd_harian.csv'),
+      loadCSV('output/wpd_bathymetry.csv'),
+      loadCSV('output/titik_index.csv').catch(() => []),
+      loadCSV('output/wpd_cv_precomputed.csv').catch(() => [])
+    ]);
+
+    MASTER = master.filter(r => r.latitude != null && r.longitude != null && r.WPD != null);
+    WINDROSE = windrose.filter(r => r.tahun != null);
+    HARIAN = harian.filter(r => r.tahun != null);
+    TITIK_INDEX = titikIdx.filter(r => r.latitude != null && r.longitude != null && r.filename);
+    bathy.forEach(r => {
+      if (r.latitude != null && r.longitude != null) {
+        BATHY[r.latitude.toFixed(3)+'_'+r.longitude.toFixed(3)] = {
+          depth: r.depth ?? 0,
+          dist_coast: r.dist_coast ?? 0
+        };
+      }
+    });
+
+    // Index ulang wpd_cv_precomputed.csv (long format) -> { filterKey: { "lat_lon": cv } }
+    cvPre.forEach(r => {
+      if (r.filterKey == null || r.latitude == null || r.longitude == null || r.cv == null) return;
+      if (!CV_PRECOMPUTED[r.filterKey]) CV_PRECOMPUTED[r.filterKey] = {};
+      const llKey = r.latitude.toFixed(3)+'_'+r.longitude.toFixed(3);
+      CV_PRECOMPUTED[r.filterKey][llKey] = r.cv;
+    });
+    console.log(`✅ CV precomputed: ${cvPre.length} baris, ${Object.keys(CV_PRECOMPUTED).length} kombinasi filter`);
+
+    // Load GeoJSON daratan dunia (mencakup semua negara dalam domain: Indonesia, Malaysia, PNG, dll)
+    // Coba lokal dulu (indonesia.geojson), fallback ke Natural Earth via CDN (semua daratan dunia)
+    const geoSources = [
+      'output/world_land.geojson',
+      'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.json'
+    ];
+    for (const src of geoSources) {
+      try {
+        document.getElementById('loadingText').textContent = 'Memuat boundary daratan...';
+        const geoRes = await fetch(src);
+        if (geoRes.ok) {
+          indoGeoJSON = await geoRes.json();
+          console.log('✅ Land boundary dimuat dari:', src);
+          break;
+        }
+      } catch(e) {
+        console.warn('⚠️ Gagal dari:', src, e.message);
+      }
+    }
+    if (!indoGeoJSON) console.warn('⚠️ Semua sumber GeoJSON gagal, daratan tidak dimasking');
+
+    setupFilters();
+    runValidationSkillOnce();
+    refreshAll();
+
+    document.getElementById('loading').style.display = 'none';
+  } catch (err) {
+    console.error('Gagal memuat data:', err);
+    document.getElementById('loadingText').innerHTML = `
+      <span class="err">❌ Gagal memuat data CSV.</span><br><br>
+      Pastikan folder <b>output/</b> berisi <b>wpd_master.csv</b>, <b>wpd_windrose.csv</b>, dan <b>wpd_harian.csv</b>,<br>
+      dan dashboard dibuka melalui Live Server di VS Code.
+    `;
+  }
+}
+
+main();
+</script>
+</body>
+</html>
